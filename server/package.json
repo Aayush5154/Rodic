@@ -1,0 +1,29 @@
+{
+  "name": "rodic-rfi-server",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Backend for the Rodic RFI workflow application",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "test": "jest --runInBand --testPathIgnorePatterns=tests/integration/",
+    "test:integration": "jest --runInBand --testPathPattern=tests/integration/",
+    "test:all": "npm test && npm run test:integration",
+    "db:seed": "node src/seed/run-seed.js",
+    "db:reset": "node src/seed/run-seed.js --reset"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "dotenv": "^16.4.7",
+    "express": "^5.1.0",
+    "mongoose": "^8.9.5"
+  },
+  "devDependencies": {
+    "jest": "^29.7.0",
+    "supertest": "^7.0.0"
+  }
+}
