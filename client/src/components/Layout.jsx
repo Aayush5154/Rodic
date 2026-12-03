@@ -190,7 +190,7 @@ export default function Layout() {
             <PackageSelector compact />
           </div>
           {mobileOpen && (
-            <div className="space-y-4 border-t border-slate-100 px-4 py-4">
+            <div className="max-h-[calc(100dvh-8rem)] space-y-4 overflow-y-auto border-t border-slate-100 px-4 py-4">
               <NavItems user={user} onNavigate={() => setMobileOpen(false)} />
               <UserCard user={user} onLogout={handleLogout} />
             </div>

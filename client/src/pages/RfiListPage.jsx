@@ -190,11 +190,11 @@ export default function RfiListPage() {
               <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
                 <tr>
                   <th className="px-4 py-3 font-semibold">RFI</th>
-                  <th className="px-4 py-3 font-semibold">Layer</th>
+                  <th className="hidden px-4 py-3 font-semibold md:table-cell">Layer</th>
                   <th className="px-4 py-3 font-semibold">Chainage</th>
                   <th className="px-4 py-3 font-semibold">Status</th>
-                  <th className="px-4 py-3 font-semibold">Created</th>
-                  <th className="px-4 py-3 font-semibold">Decision</th>
+                  <th className="hidden px-4 py-3 font-semibold lg:table-cell">Created</th>
+                  <th className="hidden px-4 py-3 font-semibold sm:table-cell">Decision</th>
                   <th className="px-4 py-3 font-semibold" />
                 </tr>
               </thead>
@@ -214,19 +214,19 @@ export default function RfiListPage() {
                         </p>
                       )}
                     </td>
-                    <td className="px-4 py-3 text-slate-600">
+                    <td className="hidden px-4 py-3 text-slate-600 md:table-cell">
                       {rfi.layerId?.name || '—'}
                     </td>
-                    <td className="px-4 py-3 font-mono text-xs text-slate-600">
+                    <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-slate-600">
                       {formatRange(rfi)}
                     </td>
                     <td className="px-4 py-3">
                       <Badge status={rfi.status}>{rfi.status}</Badge>
                     </td>
-                    <td className="px-4 py-3 text-xs text-slate-500">
+                    <td className="hidden px-4 py-3 text-xs text-slate-500 lg:table-cell">
                       {formatDate(rfi.createdAt)}
                     </td>
-                    <td className="px-4 py-3 text-xs text-slate-500">
+                    <td className="hidden whitespace-nowrap px-4 py-3 text-xs text-slate-500 sm:table-cell">
                       {formatDate(rfi.decisionAt)}
                     </td>
                     <td className="px-4 py-3 text-right">

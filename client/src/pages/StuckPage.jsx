@@ -83,10 +83,10 @@ export default function StuckPage() {
                   <thead className="text-left text-xs uppercase tracking-wide text-slate-500">
                     <tr>
                       <th className="py-2 pr-4 font-semibold">Lower layer</th>
-                      <th className="py-2 pr-4 font-semibold">Next layer</th>
+                      <th className="hidden py-2 pr-4 font-semibold sm:table-cell">Next layer</th>
                       <th className="py-2 pr-4 font-semibold">Stretch</th>
                       <th className="py-2 pr-4 font-semibold">Length</th>
-                      <th className="py-2 pr-4 font-semibold">Approved</th>
+                      <th className="hidden py-2 pr-4 font-semibold lg:table-cell">Approved</th>
                       <th className="py-2 font-semibold">Waiting</th>
                     </tr>
                   </thead>
@@ -96,14 +96,16 @@ export default function StuckPage() {
                         <td className="py-3 pr-4 font-medium text-ink">
                           {stretch.layerName}
                         </td>
-                        <td className="py-3 pr-4 text-slate-600">{stretch.nextLayerName}</td>
-                        <td className="py-3 pr-4 font-mono text-xs text-slate-600">
+                        <td className="hidden py-3 pr-4 text-slate-600 sm:table-cell">
+                          {stretch.nextLayerName}
+                        </td>
+                        <td className="whitespace-nowrap py-3 pr-4 font-mono text-xs text-slate-600">
                           {formatRange(stretch)}
                         </td>
-                        <td className="py-3 pr-4 text-slate-600">
+                        <td className="whitespace-nowrap py-3 pr-4 text-slate-600">
                           {formatKm(stretch.lengthM)}
                         </td>
-                        <td className="py-3 pr-4 text-xs text-slate-500">
+                        <td className="hidden py-3 pr-4 text-xs text-slate-500 lg:table-cell">
                           {formatDate(stretch.approvedAt)}
                         </td>
                         <td className="py-3">
@@ -134,9 +136,9 @@ export default function StuckPage() {
                   <thead className="text-left text-xs uppercase tracking-wide text-slate-500">
                     <tr>
                       <th className="py-2 pr-4 font-semibold">RFI</th>
-                      <th className="py-2 pr-4 font-semibold">Layer</th>
+                      <th className="hidden py-2 pr-4 font-semibold sm:table-cell">Layer</th>
                       <th className="py-2 pr-4 font-semibold">Stretch</th>
-                      <th className="py-2 pr-4 font-semibold">Submitted</th>
+                      <th className="hidden py-2 pr-4 font-semibold lg:table-cell">Submitted</th>
                       <th className="py-2 pr-4 font-semibold">Waiting</th>
                       <th className="py-2 font-semibold" />
                     </tr>
@@ -152,11 +154,13 @@ export default function StuckPage() {
                             {inspection.number}
                           </Link>
                         </td>
-                        <td className="py-3 pr-4 text-slate-600">{inspection.layerName}</td>
-                        <td className="py-3 pr-4 font-mono text-xs text-slate-600">
+                        <td className="hidden py-3 pr-4 text-slate-600 sm:table-cell">
+                          {inspection.layerName}
+                        </td>
+                        <td className="whitespace-nowrap py-3 pr-4 font-mono text-xs text-slate-600">
                           {formatRange(inspection)}
                         </td>
-                        <td className="py-3 pr-4 text-xs text-slate-500">
+                        <td className="hidden py-3 pr-4 text-xs text-slate-500 lg:table-cell">
                           {formatDate(inspection.submittedAt, { time: true })}
                         </td>
                         <td className="py-3 pr-4">

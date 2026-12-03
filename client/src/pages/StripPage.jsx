@@ -162,56 +162,64 @@ export default function StripPage() {
               ))}
             </div>
 
-            <div className="mb-1 flex justify-between text-[11px] font-medium text-slate-400">
-              <span>{formatChainage(0)}</span>
-              <span>{formatChainage(strip.package.lengthM / 2)}</span>
-              <span>{formatChainage(strip.package.lengthM)}</span>
-            </div>
-
-            <div className="divide-y divide-slate-100">
-              {strip.layers.map((layer) => (
-                <div key={layer.layerId} className="py-4">
-                  <div className="mb-2 flex items-center justify-between">
-                    <p className="text-sm font-semibold text-ink">
-                      {layer.order}. {layer.name}
-                    </p>
-                    <p className="text-[11px] text-slate-400">
-                      {layer.segments.length} segments
-                    </p>
-                  </div>
-                  <div className="flex h-9 w-full overflow-hidden rounded-lg ring-1 ring-slate-200">
-                    {layer.segments.map((segment) => {
-                      const style = STRIP_STYLES[segment.status] || STRIP_STYLES.not_started;
-                      const width = (segment.lengthM / strip.package.lengthM) * 100;
-                      const isSelected =
-                        selected?.layer.layerId === layer.layerId &&
-                        selected?.segment.fromM === segment.fromM &&
-                        selected?.segment.toM === segment.toM;
-                      return (
-                        <button
-                          key={`${layer.layerId}-${segment.fromM}-${segment.toM}`}
-                          type="button"
-                          title={`${style.label}: ${formatRange(segment)}`}
-                          onClick={() => setSelected({ layer, segment })}
-                          className={cn(
-                            'relative h-full border-r border-white/60 transition last:border-r-0 hover:brightness-95 focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ink',
-                            style.className,
-                            isSelected && 'ring-2 ring-inset ring-ink',
-                          )}
-                          style={{ width: `${width}%` }}
-                        >
-                          {width > 6 && (
-                            <span className="absolute inset-0 flex items-center justify-center overflow-hidden px-1 text-[10px] font-medium text-white/90">
-                              {formatChainage(segment.fromM)}
-                            </span>
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
+            <div className="-mx-1 overflow-x-auto px-1 pb-1">
+              <div className="min-w-[560px]">
+                <div className="mb-1 flex justify-between text-[11px] font-medium text-slate-400">
+                  <span>{formatChainage(0)}</span>
+                  <span>{formatChainage(strip.package.lengthM / 2)}</span>
+                  <span>{formatChainage(strip.package.lengthM)}</span>
                 </div>
-              ))}
+
+                <div className="divide-y divide-slate-100">
+                  {strip.layers.map((layer) => (
+                    <div key={layer.layerId} className="py-4">
+                      <div className="mb-2 flex items-center justify-between gap-3">
+                        <p className="text-sm font-semibold text-ink">
+                          {layer.order}. {layer.name}
+                        </p>
+                        <p className="shrink-0 text-[11px] text-slate-400">
+                          {layer.segments.length} segments
+                        </p>
+                      </div>
+                      <div className="flex h-9 w-full overflow-hidden rounded-lg ring-1 ring-slate-200">
+                        {layer.segments.map((segment) => {
+                          const style =
+                            STRIP_STYLES[segment.status] || STRIP_STYLES.not_started;
+                          const width = (segment.lengthM / strip.package.lengthM) * 100;
+                          const isSelected =
+                            selected?.layer.layerId === layer.layerId &&
+                            selected?.segment.fromM === segment.fromM &&
+                            selected?.segment.toM === segment.toM;
+                          return (
+                            <button
+                              key={`${layer.layerId}-${segment.fromM}-${segment.toM}`}
+                              type="button"
+                              title={`${style.label}: ${formatRange(segment)}`}
+                              onClick={() => setSelected({ layer, segment })}
+                              className={cn(
+                                'relative h-full border-r border-white/60 transition last:border-r-0 hover:brightness-95 focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ink',
+                                style.className,
+                                isSelected && 'ring-2 ring-inset ring-ink',
+                              )}
+                              style={{ width: `${width}%` }}
+                            >
+                              {width > 8 && (
+                                <span className="pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden px-1 text-[10px] font-semibold leading-none text-black">
+                                  {formatChainage(segment.fromM)}
+                                </span>
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
             </div>
+            <p className="mt-2 text-[11px] text-slate-400 sm:hidden">
+              Swipe the strip horizontally to see the full corridor.
+            </p>
           </Card>
 
           {selected && (

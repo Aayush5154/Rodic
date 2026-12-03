@@ -38,6 +38,7 @@ services:
     logging: *default-logging
 
   backend:
+    image: ${RODIC_BACKEND_IMAGE:-ghcr.io/aayush5154/rodic4-backend:latest}
     build:
       context: ./server
       target: production
@@ -70,6 +71,7 @@ services:
     logging: *default-logging
 
   frontend:
+    image: ${RODIC_FRONTEND_IMAGE:-ghcr.io/aayush5154/rodic4-frontend:latest}
     build:
       context: ./client
     restart: unless-stopped

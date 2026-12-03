@@ -222,8 +222,10 @@ export default function LoginPage() {
                     className="flex w-full items-center gap-3 py-2 text-left text-sm transition hover:text-ink disabled:opacity-50"
                   >
                     <Icon className="h-4 w-4 text-slate-400" />
-                    <span className="font-medium text-slate-700">{account.role}</span>
-                    <span className="ml-auto text-xs text-slate-500">{account.email}</span>
+                    <span className="shrink-0 font-medium text-slate-700">{account.role}</span>
+                    <span className="ml-auto min-w-0 truncate text-[11px] text-slate-500 sm:text-xs">
+                      {account.email}
+                    </span>
                   </button>
                 );
               })}

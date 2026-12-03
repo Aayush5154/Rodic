@@ -3,6 +3,10 @@ dist/
 coverage/
 .env
 .env.*
+
+# Editor and agent scratch files
+.freebuff/
+.cloud-attachments/
 !.env.example
 *.log
 .DS_Store

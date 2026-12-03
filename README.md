@@ -245,7 +245,7 @@ Current suite:
 - **9 integration suites**
 - **0 failures**
 
-GitHub Actions runs the Compose validation, backend test suite, and production image builds on pushes to `main` and on pull requests. See `.github/workflows/ci.yml`.
+GitHub Actions runs the Compose validation, backend test suite, and production image builds on pushes to `main` and on pull requests. See `.github/workflows/ci.yml`. Images are published to GHCR by `.github/workflows/publish-images.yml`; see [Deployment](#deployment).
 
 Run locally with Node.js 22 or later:
 
@@ -261,6 +261,39 @@ npm run build
 ```
 
 Local integration tests need a running MongoDB replica set and default to `rodic_test`.
+
+## Deployment
+
+Two GitHub Actions workflows run on this repository:
+
+| Workflow | Trigger | Purpose |
+|---|---|---|
+| `ci.yml` | Push to `main`, pull request | Compose validation, backend unit + integration tests, production image builds |
+| `publish-images.yml` | Push to `main`, `v*` tag, manual | Builds and pushes the backend and frontend images to GitHub Container Registry |
+
+Published images:
+
+```text
+ghcr.io/<owner>/<repo>-backend:latest   # and :sha-<commit>, :<tag>
+ghcr.io/<owner>/<repo>-frontend:latest
+```
+
+`docker-compose.yml` already points at those image names, so a server can deploy without building:
+
+```bash
+docker compose pull
+docker compose up -d
+```
+
+Deployment checklist:
+
+1. Push to `main` and wait for both workflows to pass. If the repository (or GHCR package) is private, log the host in first with a read-only token: `docker login ghcr.io -u <username> --password-stdin`.
+2. Create a `.env` next to `docker-compose.yml` with the production values from `.env.example`. At minimum set a long random `JWT_SECRET` and `SEED_DEMO_DATA=false`.
+3. Keep the Compose ports bound to `127.0.0.1` and place the frontend behind a TLS-terminating reverse proxy, or change the bindings deliberately for your host.
+4. Health checks: `curl http://localhost:5173/health` (Nginx), `curl http://localhost:5000/api/health/ready` (API + database).
+5. Override the image names with `RODIC_BACKEND_IMAGE` and `RODIC_FRONTEND_IMAGE` when deploying a fork.
+
+`docker compose up --build` still works locally and builds the same images from source.
 
 ## Security and production checklist
 

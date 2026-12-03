@@ -45,7 +45,7 @@ export function Card({ title, description, actions, children, className, bodyCla
       )}
     >
       {(title || actions) && (
-        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
+        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 px-4 py-4 sm:px-5">
           <div>
             {title && <h2 className="text-sm font-semibold text-ink">{title}</h2>}
             {description && <p className="mt-1 text-xs leading-5 text-slate-500">{description}</p>}
@@ -53,7 +53,7 @@ export function Card({ title, description, actions, children, className, bodyCla
           {actions}
         </div>
       )}
-      <div className={cn('p-5', bodyClassName)}>{children}</div>
+      <div className={cn('p-4 sm:p-5', bodyClassName)}>{children}</div>
     </section>
   );
 }
@@ -91,7 +91,9 @@ export function PageHeader({ eyebrow, title, description, actions }) {
             {eyebrow}
           </p>
         )}
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-ink">{title}</h1>
+        <h1 className="mt-1 text-xl font-semibold tracking-tight text-ink sm:text-2xl">
+          {title}
+        </h1>
         {description && (
           <p className="mt-1 max-w-3xl text-sm leading-6 text-slate-500">{description}</p>
         )}

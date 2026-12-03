@@ -180,10 +180,10 @@ export default function PlansPage() {
         title="Planned metres by layer and month"
         description="Values are integer metres. Set 0 to clear an existing target. Missing cells are left unchanged."
         actions={
-          <div className="flex items-end gap-2">
+          <div className="flex w-full flex-wrap items-end gap-2 sm:w-auto sm:flex-nowrap">
             <input
               type="month"
-              className={inputClass}
+              className={`${inputClass} w-full sm:w-40`}
               value={newMonth}
               onChange={(event) => setNewMonth(event.target.value)}
               aria-label="Add month"
