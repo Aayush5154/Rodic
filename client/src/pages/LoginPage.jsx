@@ -24,13 +24,15 @@ const DEMO_ACCOUNTS = [
 
 const DEMO_PASSWORD = 'RodicDemo@123';
 
+// Sample package data: top-to-bottom layer sequence with nominal thickness
+// and the share of the 20 km chainage approved for each layer.
 const PAVEMENT_LAYERS = [
-  { name: 'BC', from: '#475569', to: '#334155', width: 232 },
-  { name: 'DBM', from: '#57534e', to: '#44403c', width: 246 },
-  { name: 'WMM', from: '#78716c', to: '#57534e', width: 258 },
-  { name: 'GSB', from: '#a8a29e', to: '#78716c', width: 268 },
-  { name: 'Subgrade', from: '#b45309', to: '#92400e', width: 276 },
-  { name: 'Embankment', from: '#4d7c0f', to: '#3f6212', width: 284 },
+  { name: 'BC', mm: 40, approved: 8, height: 14, width: 180, front: '#475569', topColor: '#64748b', side: '#334155' },
+  { name: 'DBM', mm: 50, approved: 24, height: 16, width: 190, front: '#57534e', topColor: '#78716c', side: '#44403c' },
+  { name: 'WMM', mm: 250, approved: 43, height: 22, width: 200, front: '#78716c', topColor: '#a8a29e', side: '#57534e' },
+  { name: 'GSB', mm: 150, approved: 66, height: 20, width: 212, front: '#a8a29e', topColor: '#d6d3d1', side: '#78716c' },
+  { name: 'Subgrade', mm: 300, approved: 81, height: 26, width: 224, front: '#b45309', topColor: '#d97706', side: '#92400e' },
+  { name: 'Embankment', mm: 500, approved: 95, height: 36, width: 236, front: '#4d7c0f', topColor: '#65a30d', side: '#3f6212' },
 ];
 
 const HIGHLIGHTS = [
@@ -59,42 +61,146 @@ function Brand() {
   );
 }
 
+const MODEL = {
+  viewWidth: 500,
+  viewHeight: 288,
+  originX: 42,
+  baseY: 258,
+  depthX: 24,
+  depthY: 14,
+  gap: 16,
+};
+
 function PavementStack() {
+  const { viewWidth, viewHeight, originX, baseY, depthX, depthY, gap } = MODEL;
+  const labelX = 336;
+  const labelEndX = 496;
+  const barWidth = 100;
+
+  // Lay the slabs out bottom-up so the exploded stack keeps real thickness order.
+  let cursor = baseY;
+  const slabs = [...PAVEMENT_LAYERS].reverse().map((layer) => {
+    const slab = { ...layer, top: cursor - layer.height, bottom: cursor };
+    cursor = slab.top - gap;
+    return slab;
+  });
+
   return (
-    <div className="relative mx-auto mt-10 w-full max-w-md select-none">
-      <div className="relative h-[220px]" style={{ perspective: '1100px' }}>
-        <div
-          className="absolute left-1/2 top-1/2"
-          style={{
-            transformStyle: 'preserve-3d',
-            transform: 'translate(-50%, -50%) rotateX(58deg) rotateZ(-38deg)',
-          }}
+    <figure className="mx-auto mt-8 w-full max-w-[520px] select-none">
+      <svg
+        viewBox={`0 0 ${viewWidth} ${viewHeight}`}
+        role="img"
+        aria-label="Exploded 3D pavement cross-section with sample data: BC 40 mm, DBM 50 mm, WMM 250 mm, GSB 150 mm, subgrade 300 mm and embankment 500 mm, with approved chainage per layer."
+        className="w-full"
+      >
+        <defs>
+          <linearGradient id="loginGroundShadow" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#0f172a" stopOpacity="0.16" />
+            <stop offset="100%" stopColor="#0f172a" stopOpacity="0" />
+          </linearGradient>
+        </defs>
+
+        <ellipse
+          cx={originX + 118}
+          cy={baseY + 12}
+          rx={172}
+          ry={13}
+          fill="url(#loginGroundShadow)"
+        />
+
+        {slabs.map((slab) => {
+          const right = originX + slab.width;
+          const labelY = slab.top + slab.height / 2;
+
+          return (
+            <g key={slab.name}>
+              <line
+                x1={right + depthX + 6}
+                y1={labelY}
+                x2={labelX - 6}
+                y2={labelY}
+                stroke="#cbd5e1"
+                strokeWidth="0.75"
+                strokeDasharray="2 2.5"
+              />
+
+              <polygon
+                points={`${right},${slab.top} ${right + depthX},${slab.top - depthY} ${right + depthX},${slab.top - depthY + slab.height} ${right},${slab.top + slab.height}`}
+                fill={slab.side}
+              />
+              <rect
+                x={originX}
+                y={slab.top}
+                width={slab.width}
+                height={slab.height}
+                fill={slab.front}
+              />
+              <polygon
+                points={`${originX},${slab.top} ${right},${slab.top} ${right + depthX},${slab.top - depthY} ${originX + depthX},${slab.top - depthY}`}
+                fill={slab.topColor}
+                stroke="rgba(255,255,255,0.45)"
+                strokeWidth="0.75"
+              />
+
+              <text
+                x={labelX}
+                y={labelY - 2}
+                fontSize="9.5"
+                fontWeight="600"
+                letterSpacing="1.1"
+                fill="#0f172a"
+              >
+                {slab.name.toUpperCase()}
+              </text>
+              <text x={labelEndX} y={labelY - 2} fontSize="9" textAnchor="end" fill="#64748b">
+                {slab.mm} mm
+              </text>
+              <rect x={labelX} y={labelY + 6} width={barWidth} height="3.5" rx="1.75" fill="#e2e8f0" />
+              <rect
+                x={labelX}
+                y={labelY + 6}
+                width={(barWidth * slab.approved) / 100}
+                height="3.5"
+                rx="1.75"
+                fill={slab.front}
+              />
+              <text x={labelEndX} y={labelY + 13} fontSize="8.5" textAnchor="end" fill="#94a3b8">
+                {slab.approved}% approved
+              </text>
+            </g>
+          );
+        })}
+
+        <line
+          x1={originX}
+          y1={baseY + 2}
+          x2={originX + 236 + depthX}
+          y2={baseY + 2}
+          stroke="#cbd5e1"
+          strokeWidth="0.75"
+        />
+        <text x={originX} y={baseY + 16} fontSize="8.5" fill="#94a3b8">
+          0+000
+        </text>
+        <text
+          x={originX + 236 + depthX}
+          y={baseY + 16}
+          fontSize="8.5"
+          textAnchor="end"
+          fill="#94a3b8"
         >
-          {PAVEMENT_LAYERS.map((layer, index) => (
-            <div
-              key={layer.name}
-              className="absolute left-1/2 top-1/2 rounded border border-white/40"
-              style={{
-                width: layer.width,
-                height: 46,
-                marginLeft: -layer.width / 2,
-                marginTop: -23,
-                transform: `translateZ(${index * 18 + 12}px)`,
-                background: `linear-gradient(135deg, ${layer.from}, ${layer.to})`,
-                boxShadow: `0 ${8 + index * 2}px ${16 + index * 2}px rgba(15, 23, 42, 0.16)`,
-              }}
-            >
-              <span className="absolute right-2 top-1 text-[9px] font-medium uppercase tracking-[0.12em] text-white/80">
-                {layer.name}
-              </span>
-            </div>
-          ))}
-        </div>
-      </div>
-      <p className="mt-2 text-center text-[11px] text-slate-500">
-        Exploded pavement layer sequence
-      </p>
-    </div>
+          20+000
+        </text>
+      </svg>
+
+      <figcaption className="mt-1 flex flex-col gap-1 text-[11px] text-slate-500 sm:flex-row sm:items-center sm:justify-between">
+        <span>Sample package data &middot; exploded 3D layer stack</span>
+        <span className="inline-flex items-center gap-1.5 font-medium text-slate-600">
+          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+          Approved CH 12+540 of 20+000 (63%)
+        </span>
+      </figcaption>
+    </figure>
   );
 }
 
