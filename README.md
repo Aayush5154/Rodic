@@ -1,53 +1,149 @@
 # Rodic RFI Workflow
 
-A full-stack application for road-construction RFIs and layer-wise progress monitoring. Actual progress will be derived only from engineer-approved chainage ranges.
+A full-stack MERN application for road-construction Request for Inspection (RFI) workflows and layer-wise progress monitoring. Approved chainage is the only source of progress; it is enforced on the server, split into revisions when approval is partial, and surfaced through one role-aware dashboard.
 
-## Current implementation status
+## At a glance
 
-**Phases 1, 2, and 3 are implemented.** The repository currently contains:
+| Area | Detail |
+|---|---|
+| Frontend | React 19, Vite, React Router, Tailwind CSS, Recharts |
+| Backend | Node.js 22, Express 5, Zod, JWT, bcrypt |
+| Database | MongoDB 9 single-node replica set with transactions |
+| Runtime | Docker Compose: Nginx + Express + MongoDB |
+| Testing | Jest + Supertest: 112 unit tests and 60 integration tests |
+| Demo | `docker compose up --build` then open `http://localhost:5173` |
 
-- React and Vite frontend served by Nginx
-- Node.js and Express backend
-- MongoDB 9 single-node replica set with automatic initialization
-- Persistent MongoDB Docker volume
-- Backend liveness and database/replica-set readiness endpoints
-- Centralized API error responses
-- Integer-metre chainage parsing, formatting, and range validation
-- Range merging, gap and overlap detection, and duplicate-safe length calculation
-- Mongoose models for users, packages, layers, RFIs, monthly plans, and audit logs
-- Schema validation, relationships, unique constraints, and workflow indexes
-- Transactional empty-database seeding and a guarded development reset command
-- Jest model/chainage/range unit tests and MongoDB/Supertest integration tests
-- Docker Compose startup and frontend-to-backend proxying
+## Feature set
 
-### Not implemented yet
-
-Authentication, RFI workflows, approvals, progress dashboards, and audit-log APIs belong to later phases. **Variant A (per-stretch curing time) is confirmed and scheduled for Phase 9.** Optional historical progress, weekly PDF export, and strip-view PNG export are not currently implemented.
-
-The requirement-to-phase and test mapping is in [docs/requirements.md](docs/requirements.md).
+- Server-side RFI state machine: Draft -> Submitted -> Scheduled -> Inspected -> decision.
+- Role-based access for Admin, Contractor, Engineer, and Project Manager.
+- Package-scoped access checks on every protected read and write.
+- Lower-layer approval validation over complete chainage ranges.
+- Variant A curing time: configurable hours on each layer, checked per approved stretch.
+- Full approval, full rejection, and partial approval with automatic Draft revisions.
+- Open/approved RFI overlap prevention with serialized submissions.
+- Optimistic concurrency using `expectedVersion`; stale decisions return HTTP 409.
+- Append-only audit trail for every workflow and configuration change.
+- Approved-only layer and package progress, monthly planned-versus-actual charts, and days behind.
+- Clickable chainage strip with approved, under-inspection, rejected, and not-started stretches.
+- Stuck stretches (30-day rule) and delayed inspections (48-hour rule).
+- Monthly plan editor for Project Managers and Admins.
+- Admin pages for packages, curing configuration, users, and the audit log.
+- Loading, empty, error, and responsive states across the UI.
+- Docker health checks, MongoDB replica-set initialization, and a seeded demo dataset.
 
 ## Architecture
 
 ```text
-Browser → Nginx/React → Express API → MongoDB replica set
+Browser -> Nginx/React SPA -> Express API -> MongoDB replica set
 ```
 
-Nginx proxies `/api` requests to the backend, so the browser uses one origin. The backend starts only after MongoDB has elected a replica-set primary. MongoDB data survives container restarts in the `mongo_data` volume.
+Nginx serves the production React build and proxies `/api` to the backend, so the browser uses one origin and no CORS configuration is needed. The backend waits for MongoDB and for the replica set to have a writable primary before starting. MongoDB data is stored in the `mongo_data` volume and survives container restarts.
 
-## Prerequisites
+The backend is split into routes, controllers, services, validators, and models:
 
-- Docker with Docker Compose
-- No local Node.js or MongoDB installation is required to run the application
+- **Routes** apply authentication, role guards, and validation.
+- **Services** own the workflow rules, transactions, progress calculations, and audit writes.
+- **Models** enforce schema-level constraints and indexes.
+- **Validators** reject malformed input before it reaches a service.
 
-## Start the application
+Multi-document writes, such as a decision plus revisions plus audit entries, run inside one MongoDB transaction.
 
-From the repository root:
+## Data model
 
-```bash
-docker compose up
+| Collection | Key fields | Purpose |
+|---|---|---|
+| `User` | `name`, `email`, `role`, `assignedPackages[]`, `isActive` | Authentication and package scoping |
+| `Package` | `code`, `name`, `lengthM` | A road package with a fixed chainage length |
+| `LayerConfiguration` | `packageId`, `name`, `order`, `curingHours` | Ordered pavement layers and Variant A curing hours |
+| `RFI` | `number`, `rootRfiId`, `parentRfiId`, `revision`, `package`, `layer`, `fromM`, `toM`, `status`, `version`, `approvedRanges[]`, `rejectedRanges[]` | Inspection request and revision history |
+| `RfiLayerState` | `packageId`, `layerId`, `nextSequence` | Atomic per-layer RFI numbering |
+| `MonthlyPlan` | `packageId`, `layerId`, `month`, `plannedM` | Planned metres by layer and month |
+| `AuditLog` | `actor`, `action`, `entity`, `oldValue`, `newValue`, `timestamp` | Append-only change history |
+
+Relationships:
+
+- A package owns six ordered layers, its RFIs, its monthly plans, and its assigned users.
+- An RFI references its package and layer, and self-references its root and parent RFI for revisions.
+- Each package/layer pair has one layer state used to allocate the next RFI sequence.
+- Monthly plans are unique per layer and month.
+- Audit entries are never updated or deleted through the API.
+
+## Workflow rules
+
+### State machine
+
+| From | Action | To | Allowed role |
+|---|---|---|---|
+| - | Create | Draft | Contractor |
+| Draft | Submit | Submitted | Contractor |
+| Submitted | Schedule | Scheduled | Engineer |
+| Scheduled | Inspect | Inspected | Engineer |
+| Inspected | Approve | Approved | Engineer |
+| Inspected | Reject | Rejected | Engineer |
+| Inspected | Partial approve | Partly Approved | Engineer |
+
+A rejected RFI is corrected by raising a revision under the same base number, for example `PKG-1/GSB/0042/R1`. A partly approved RFI creates one Draft revision for each contiguous rejected stretch. Each revision keeps its own status, ranges, version, and audit history.
+
+### Layer and curing checks
+
+Before an RFI can be created, updated, or submitted, the lower layer must be approved over every metre requested. Failure returns HTTP 422 `LAYER_DEPENDENCY_FAILED` with the named missing stretches.
+
+Variant A then checks the lower layer's configured curing time for each approved stretch:
+
+```text
+approvedAt + current curingHours <= now
 ```
 
-Compose builds missing images automatically. To force a rebuild after dependency or Dockerfile changes:
+If the approval exists but is still curing, the API returns `LAYER_CURING_IN_PROGRESS` with `lowerLayer`, `curingHours`, and `missingRanges`. A configuration change applies immediately to existing approvals. The checks run again on Draft update and submit, so a Draft cannot bypass curing.
+
+### Progress
+
+- Only `Approved` and `Partly Approved` RFIs contribute to actual progress.
+- Rejected, Draft, Submitted, Scheduled, and Inspected RFIs never contribute.
+- Approved ranges are merged, so a stretch is never counted twice.
+- Monthly actual uses `approvedAt`; cumulative actual is the approved length at month end.
+- Days behind start at the end of the earliest plan month whose cumulative target is still above approved length. Met or future targets report zero.
+- Strip precedence is approved, then under inspection, then rejected, then not started. Draft RFIs appear as not started but remain clickable.
+- Stuck stretches are lower-layer approvals older than 30 days without open or approved next-layer coverage.
+- Delayed inspections are Submitted RFIs older than 48 hours.
+
+## Stack rationale
+
+- **MERN** keeps one language across the API and UI and matches the case-study brief.
+- **MongoDB transactions** need a replica set; Compose starts one and waits for a writable primary.
+- **React Router and Recharts** cover role-aware pages and cumulative progress charts without extra services.
+- **Jest and Supertest** test the rules at the API boundary, where they are enforced.
+- **Docker Compose** provides a repeatable one-command demo with a seeded database.
+
+## Assumptions and scope
+
+- A package is 20 km long and has six ordered layers in the demo.
+- Chainage is stored in integer metres; requested ranges must be valid, non-empty, and inside the package.
+- One set of layer curing hours exists per package/layer and is editable by Admin.
+- The current curing configuration applies to existing approvals; eligibility is recalculated rather than stored.
+- Progress is based on approved ranges only; there is no manual progress entry.
+- Demo seed dates are fixed to January 2026, so the dashboard intentionally shows a large days-behind value.
+- The optional historical "as-on" progress, weekly PDF export, and strip PNG export are out of scope and are not represented as complete.
+- There is no browser end-to-end test suite yet; the UI is verified by browser smoke tests.
+
+## Roles and demo accounts
+
+All demo accounts use the development-only password `RodicDemo@123`.
+
+| Role | Email |
+|---|---|
+| Admin | `admin@rodic.demo` |
+| Contractor | `contractor@rodic.demo` |
+| Engineer 1 | `engineer1@rodic.demo` |
+| Engineer 2 | `engineer2@rodic.demo` |
+| Project Manager | `pm@rodic.demo` |
+
+These credentials are for the local demonstration only. Passwords are stored as bcrypt hashes, never as plain text.
+
+## Quick start
+
+Prerequisites: Docker with Docker Compose. No local Node.js or MongoDB installation is required.
 
 ```bash
 docker compose up --build
@@ -59,79 +155,159 @@ Open:
 - API liveness: http://localhost:5000/api/health
 - API readiness: http://localhost:5000/api/health/ready
 
-Readiness returns HTTP 200 only when MongoDB is connected and its replica set has a writable primary.
+Readiness returns HTTP 200 only when MongoDB is connected and the replica set has a writable primary.
 
-## Stop and view logs
+Stop the stack while preserving data:
 
 ```bash
-# Stop containers while preserving MongoDB data
 docker compose down
-
-# Follow logs
-docker compose logs -f
-
-# View one service
-docker compose logs -f backend mongo mongo-init
 ```
 
-Do not use `docker compose down -v` unless you intentionally want to delete the development database volume.
+Do not use `docker compose down -v` unless you intentionally want to delete the MongoDB volume.
 
-## Run tests
+## Configuration
 
-Run the backend tests inside Docker:
+Copy `.env.example` to `.env` only for local backend development. Docker Compose supplies its own container-safe MongoDB URI and works without a `.env` file.
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `JWT_SECRET` | Generated ephemeral secret | Token signing key. Set a long random value in any real deployment. |
+| `JWT_EXPIRES_IN` | `12h` | Access-token lifetime. |
+| `LOGIN_RATE_LIMIT_MAX` | `10` | Login attempts allowed per 15-minute window. |
+| `SEED_DEMO_DATA` | `true` | Seed the demo dataset when the database is empty. |
+| `SEED_DEMO_PASSWORD` | `RodicDemo@123` | Password for seeded demo users. |
+| `ALLOW_DB_RESET` | `false` | Explicitly allow the destructive development reset. |
+| `STUCK_LOWER_LAYER_DAYS` | `30` | Age threshold for stuck lower-layer approvals. |
+| `INSPECTION_WAIT_HOURS` | `48` | Age threshold for delayed inspections. |
+| `MONGO_URI` | Local replica-set URI | MongoDB connection string. Compose sets the container URI. |
+
+Generate a production secret with:
 
 ```bash
+node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
+```
+
+When `JWT_SECRET` is omitted, the backend generates an ephemeral development secret, so tokens become invalid after a restart.
+
+## API
+
+Protected endpoints require `Authorization: Bearer <token>`. Login:
+
+```bash
+curl -s -X POST http://localhost:5000/api/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email":"contractor@rodic.demo","password":"RodicDemo@123"}'
+```
+
+| Area | Endpoints |
+|---|---|
+| Auth | `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me` |
+| Users (Admin) | `GET/POST /api/users`, `GET/PATCH /api/users/:id`, `PUT /api/users/:id/packages` |
+| Packages/layers | `GET/POST /api/packages`, `GET/PATCH /api/packages/:id`, `GET /api/packages/:id/layers`, `PATCH /api/packages/:id/layers/:layerId` |
+| Monthly plans | `GET/PUT /api/packages/:id/plans` |
+| RFIs | `GET/POST /api/rfis`, `GET/PATCH /api/rfis/:id`, `POST /api/rfis/:id/{submit,schedule,inspect,approve,reject,partial-approve}` |
+| Revisions | `GET/POST /api/rfis/:id/revisions` |
+| Progress | `GET /api/progress/packages/:id`, `GET /api/progress/packages/:id/{monthly,strip,stuck}` |
+| Audit | `GET /api/rfis/:id/audit`, `GET /api/audit-logs` (Admin only) |
+
+Responses use one envelope:
+
+```json
+{ "data": {}, "meta": {} }
+```
+
+Errors use:
+
+```json
+{ "error": { "code": "ERROR_CODE", "message": "Human-readable message", "details": {} } }
+```
+
+Workflow decisions accept `expectedVersion`. A stale version returns HTTP 409. Partial approval accepts `approvedRanges` and returns the updated RFI plus the Draft revisions created for each rejected stretch.
+
+## Testing
+
+Run the complete backend suite in Docker:
+
+```bash
+docker compose --profile test build backend-test
 docker compose --profile test run --rm backend-test
 ```
 
-The Docker command runs unit tests and MongoDB integration tests against the isolated `rodic_test` database. For local unit tests and frontend development with Node.js 22 or later:
+The command runs unit tests and MongoDB/Supertest integration tests against the isolated `rodic_test` database. Rebuild the test image after changing tests or backend source so `run` does not reuse a stale image.
+
+Current suite:
+
+- **112 unit tests**
+- **60 integration tests**
+- **9 integration suites**
+- **0 failures**
+
+GitHub Actions runs the Compose validation, backend test suite, and production image builds on pushes to `main` and on pull requests. See `.github/workflows/ci.yml`.
+
+Run locally with Node.js 22 or later:
 
 ```bash
 cd server
 npm ci
 npm test
+npm run test:integration
 
 cd ../client
 npm ci
 npm run build
 ```
 
-## Configuration
+Local integration tests need a running MongoDB replica set and default to `rodic_test`.
 
-Copy [.env.example](.env.example) to `.env` only for local backend development. Docker Compose supplies its own container-safe MongoDB URI and works without a `.env` file. Never commit `.env` files or real secrets.
+## Security and production checklist
 
-## Demo data and credentials
+Implemented:
 
-When the application database is empty, startup seeds one 20 km package, six layers, five users, 11 RFIs covering every status, a partial-approval revision, 18 monthly plans, and curing durations. The GSB approvals are `10+000–10+500` and `10+700–11+000`. Existing application data is never overwritten by automatic seeding.
+- bcrypt password hashing with 12 rounds.
+- JWT authentication with expiring tokens.
+- Login rate limiting.
+- Role-based access control and package scoping.
+- Zod validation at every API boundary.
+- Helmet security headers and no `x-powered-by`.
+- Centralized error responses that do not leak internals.
+- Optimistic concurrency and append-only audit logs.
+- Secrets kept out of source control via `.env` and `.gitignore`.
 
-All demo accounts use the development-only password `RodicDemo@123`:
+Before a real deployment:
 
-| Role | Email |
-|---|---|
-| Admin | `admin@rodic.demo` |
-| Contractor | `contractor@rodic.demo` |
-| Engineer 1 | `engineer1@rodic.demo` |
-| Engineer 2 | `engineer2@rodic.demo` |
-| Project Manager | `pm@rodic.demo` |
+- Set a strong `JWT_SECRET` and store it in a secret manager.
+- Set `SEED_DEMO_DATA=false` and remove demo credentials.
+- Put the stack behind TLS and a hardened reverse proxy.
+- Enable MongoDB authentication, TLS, backups, and monitoring.
+- Restrict exposed ports; the Compose defaults bind to localhost for local use.
+- Add centralized logging and alerting for readiness failures.
+- Consider httpOnly cookies instead of `localStorage` for token storage.
+- Add a browser E2E suite for the four roles.
+- Code-split the SPA to reduce the initial bundle.
 
-Passwords are stored as bcrypt hashes. These credentials are only for the local demonstration and must never be reused in production.
+## Project structure
 
-## Development database reset
-
-Reset and reseed intentionally with:
-
-```bash
-docker compose run --rm -e ALLOW_DB_RESET=true backend npm run db:reset
+```text
+.
+|-- client/                 React/Vite frontend and Nginx config
+|-- server/                 Express API, services, models, validators, tests
+|-- mongo/                  Replica-set initialization script
+|-- docs/                   Requirements traceability and presentation
+|-- docker-compose.yml      Local/production-shaped Compose stack
+|-- .env.example            Documented environment variables
+`-- README.md
 ```
 
-Without `ALLOW_DB_RESET=true`, the command refuses to modify data. To seed manually without resetting:
+## Presentation
 
-```bash
-docker compose run --rm backend npm run db:seed
+The 12-slide Assignment 4 deck is at:
+
+```text
+docs/presentation/Rodic_RFI_Workflow_Assignment4.pptx
 ```
 
-`docker compose down -v` also deletes the MongoDB volume; use it only when permanent development-data deletion is intended.
+It is generated by `docs/presentation/build_deck.py` and includes speaker notes. The 3-5 minute demo recording is still a separate submission task.
 
-## GitHub
+## Repository
 
-Remote repository: https://github.com/Aayush5154/Rodic
+https://github.com/Aayush5154/rodic4

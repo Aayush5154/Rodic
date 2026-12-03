@@ -5,12 +5,33 @@ const {
   Package,
   LayerConfiguration,
   RFI,
+  RfiLayerState,
   MonthlyPlan,
   AuditLog,
 } = require('../models');
 const { insertDemoData } = require('./demo-data');
 
-const APPLICATION_MODELS = [User, Package, LayerConfiguration, RFI, MonthlyPlan, AuditLog];
+const APPLICATION_MODELS = [
+  User,
+  Package,
+  LayerConfiguration,
+  RFI,
+  RfiLayerState,
+  MonthlyPlan,
+  AuditLog,
+];
+
+async function clearApplicationData(session) {
+  for (const Model of APPLICATION_MODELS) {
+    if (Model === AuditLog) {
+      // Bypass the append-only model guard for an explicitly authorized
+      // development reset. This is not exposed through any API.
+      await AuditLog.collection.deleteMany({}, { session });
+    } else {
+      await Model.deleteMany({}, { session });
+    }
+  }
+}
 
 async function seedDatabase({ reset = false } = {}) {
   if (reset && !config.allowDbReset) {
@@ -23,9 +44,7 @@ async function seedDatabase({ reset = false } = {}) {
   try {
     await session.withTransaction(async () => {
       if (reset) {
-        for (const Model of APPLICATION_MODELS) {
-          await Model.deleteMany({}, { session });
-        }
+        await clearApplicationData(session);
       } else {
         for (const Model of APPLICATION_MODELS) {
           const count = await Model.countDocuments({}, { session });
@@ -43,4 +62,4 @@ async function seedDatabase({ reset = false } = {}) {
   }
 }
 
-module.exports = { seedDatabase };
+module.exports = { seedDatabase, APPLICATION_MODELS };

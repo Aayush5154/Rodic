@@ -1,0 +1,75 @@
+const TOKEN_KEY = 'rodic.token';
+
+export class ApiError extends Error {
+  constructor(message, { status, code, details } = {}) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.code = code;
+    this.details = details;
+  }
+}
+
+export function getToken() {
+  return localStorage.getItem(TOKEN_KEY) || '';
+}
+
+export function setToken(token) {
+  if (token) {
+    localStorage.setItem(TOKEN_KEY, token);
+  } else {
+    localStorage.removeItem(TOKEN_KEY);
+  }
+}
+
+async function request(path, { method = 'GET', body, signal } = {}) {
+  const headers = { Accept: 'application/json' };
+  const token = getToken();
+
+  if (token) headers.Authorization = `Bearer ${token}`;
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+
+  let response;
+  try {
+    response = await fetch(`/api${path}`, {
+      method,
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal,
+    });
+  } catch (error) {
+    if (error.name === 'AbortError') throw error;
+    throw new ApiError('Cannot reach the server. Check that the backend is running.', {
+      code: 'NETWORK_ERROR',
+    });
+  }
+
+  if (response.status === 204) return null;
+
+  const payload = await response.json().catch(() => null);
+
+  if (!response.ok) {
+    if (response.status === 401) {
+      setToken('');
+      window.dispatchEvent(new Event('rodic:auth-expired'));
+    }
+
+    throw new ApiError(
+      payload?.error?.message || `Request failed with status ${response.status}.`,
+      {
+        status: response.status,
+        code: payload?.error?.code,
+        details: payload?.error?.details,
+      },
+    );
+  }
+
+  return payload;
+}
+
+export const api = {
+  get: (path, options) => request(path, options),
+  post: (path, body, options) => request(path, { ...options, method: 'POST', body }),
+  patch: (path, body, options) => request(path, { ...options, method: 'PATCH', body }),
+  put: (path, body, options) => request(path, { ...options, method: 'PUT', body }),
+};

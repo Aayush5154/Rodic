@@ -1,3 +1,4 @@
+const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
 const { seedDemoPassword } = require('../config/env');
 const {
@@ -5,9 +6,12 @@ const {
   Package,
   LayerConfiguration,
   RFI,
+  RfiLayerState,
   MonthlyPlan,
+  AuditLog,
   ROLES,
   RFI_STATUSES,
+  AUDIT_ACTIONS,
   LAYERS,
 } = require('../models');
 
@@ -52,7 +56,7 @@ function workflowFields(status, users, createdAt) {
     Object.assign(fields, {
       inspectedBy: users.engineer1._id,
       inspectedAt,
-      remarks: 'Inspection measurements and observations recorded.',
+      inspectionRemarks: 'Inspection measurements and observations recorded.',
     });
   }
 
@@ -61,6 +65,98 @@ function workflowFields(status, users, createdAt) {
   }
 
   return fields;
+}
+
+function decisionAuditAction(status) {
+  if (status === RFI_STATUSES.APPROVED) return AUDIT_ACTIONS.RFI_APPROVED;
+  if (status === RFI_STATUSES.REJECTED) return AUDIT_ACTIONS.RFI_REJECTED;
+  return AUDIT_ACTIONS.RFI_PARTLY_APPROVED;
+}
+
+async function insertRfiAuditLogs({ rfi, status, createdAt, workflow, users, session }) {
+  const histories = [
+    {
+      action: AUDIT_ACTIONS.RFI_CREATED,
+      actor: users.contractor,
+      timestamp: createdAt,
+      oldValue: null,
+      newValue: { status: RFI_STATUSES.DRAFT, fromM: rfi.fromM, toM: rfi.toM },
+    },
+  ];
+
+  if (status !== RFI_STATUSES.DRAFT) {
+    histories.push({
+      action: AUDIT_ACTIONS.RFI_SUBMITTED,
+      actor: users.contractor,
+      timestamp: workflow.submittedAt,
+      oldValue: { status: RFI_STATUSES.DRAFT },
+      newValue: { status: RFI_STATUSES.SUBMITTED },
+    });
+  }
+
+  if (![RFI_STATUSES.DRAFT, RFI_STATUSES.SUBMITTED].includes(status)) {
+    histories.push({
+      action: AUDIT_ACTIONS.INSPECTION_SCHEDULED,
+      actor: users.engineer1,
+      timestamp: workflow.scheduledAt,
+      oldValue: { status: RFI_STATUSES.SUBMITTED },
+      newValue: { status: RFI_STATUSES.SCHEDULED, scheduledFor: workflow.scheduledFor },
+    });
+  }
+
+  if (![RFI_STATUSES.DRAFT, RFI_STATUSES.SUBMITTED, RFI_STATUSES.SCHEDULED].includes(status)) {
+    histories.push({
+      action: AUDIT_ACTIONS.INSPECTION_COMPLETED,
+      actor: users.engineer1,
+      timestamp: workflow.inspectedAt,
+      oldValue: { status: RFI_STATUSES.SCHEDULED },
+      newValue: { status: RFI_STATUSES.INSPECTED },
+    });
+  }
+
+  if ([RFI_STATUSES.APPROVED, RFI_STATUSES.REJECTED, RFI_STATUSES.PARTLY_APPROVED].includes(status)) {
+    histories.push({
+      action: decisionAuditAction(status),
+      actor: users.engineer1,
+      timestamp: workflow.decisionAt,
+      oldValue: { status: RFI_STATUSES.INSPECTED },
+      newValue: {
+        status,
+        approvedRanges: rfi.approvedRanges.map((range) => ({
+          fromM: range.fromM,
+          toM: range.toM,
+        })),
+        rejectedRanges: rfi.rejectedRanges.map((range) => ({
+          fromM: range.fromM,
+          toM: range.toM,
+        })),
+      },
+    });
+  }
+
+  if (rfi.revisionNumber > 0) {
+    histories.push({
+      action: AUDIT_ACTIONS.RFI_REVISION_CREATED,
+      actor: users.contractor,
+      timestamp: createdAt,
+      oldValue: null,
+      newValue: { number: rfi.number, status: rfi.status },
+    });
+  }
+
+  await AuditLog.create(
+    histories.map((history) => ({
+      userId: history.actor._id,
+      userRole: history.actor.role,
+      action: history.action,
+      entityType: 'RFI',
+      entityId: rfi._id,
+      oldValue: history.oldValue,
+      newValue: history.newValue,
+      timestamp: history.timestamp,
+    })),
+    { session, ordered: true },
+  );
 }
 
 async function insertDemoData(session) {
@@ -108,7 +204,7 @@ async function insertDemoData(session) {
       MONTHLY_TARGETS[layer.name].map((plannedM, index) => ({
         packageId: roadPackage._id,
         layerId: layer._id,
-        month: `2026-0${index + 1}`,
+        month: `2026-${String(index + 1).padStart(2, '0')}`,
         plannedM,
         createdBy: users.projectManager._id,
       })),
@@ -133,6 +229,7 @@ async function insertDemoData(session) {
     const layer = layers[layerName];
     const layerCode = LAYERS.find((item) => item.name === layerName).code;
     const rfiBaseNumber = baseNumber || `${roadPackage.code}/${layerCode}/${String(sequence).padStart(4, '0')}`;
+    const rfiId = new mongoose.Types.ObjectId();
     const workflow = workflowFields(status, users, new Date(createdAt));
     const approvalFields = (range) => ({
       ...range,
@@ -142,9 +239,10 @@ async function insertDemoData(session) {
 
     const [rfi] = await RFI.create(
       [{
+        _id: rfiId,
         packageId: roadPackage._id,
         layerId: layer._id,
-        rootRfiId,
+        rootRfiId: rootRfiId || rfiId,
         parentRfiId,
         baseNumber: rfiBaseNumber,
         number: revisionNumber ? `${rfiBaseNumber}/R${revisionNumber}` : rfiBaseNumber,
@@ -154,6 +252,8 @@ async function insertDemoData(session) {
         status,
         description: `${layerName} inspection request for the demonstration package.`,
         createdBy: users.contractor._id,
+        createdAt: new Date(createdAt),
+        updatedAt: new Date(createdAt),
         approvedRanges:
           status === RFI_STATUSES.APPROVED
             ? [approvalFields({ fromM, toM })]
@@ -166,6 +266,15 @@ async function insertDemoData(session) {
       }],
       { session, ordered: true },
     );
+
+    await insertRfiAuditLogs({
+      rfi,
+      status,
+      createdAt: new Date(createdAt),
+      workflow,
+      users,
+      session,
+    });
 
     return rfi;
   }
@@ -205,7 +314,33 @@ async function insertDemoData(session) {
   partial.rejectedRanges[0].revisionRfiId = revision._id;
   await partial.save({ session });
 
-  return { users: 5, layers: 6, rfis: 11, monthlyPlans: 18 };
+  for (const layer of createdLayers) {
+    const rootRfis = await RFI.find({
+      packageId: roadPackage._id,
+      layerId: layer._id,
+      revisionNumber: 0,
+    })
+      .select('baseNumber')
+      .session(session)
+      .lean();
+
+    const nextSequence = rootRfis.reduce((maximum, rfi) => {
+      const sequence = Number(rfi.baseNumber.split('/').at(-1));
+      return Number.isInteger(sequence) ? Math.max(maximum, sequence) : maximum;
+    }, 0);
+
+    await RfiLayerState.create(
+      [{
+        packageId: roadPackage._id,
+        layerId: layer._id,
+        nextSequence,
+        submissionLock: 0,
+      }],
+      { session, ordered: true },
+    );
+  }
+
+  return { users: 5, layers: 6, rfis: 11, monthlyPlans: 18, layerStates: 6 };
 }
 
 module.exports = { insertDemoData, CURING_HOURS, MONTHLY_TARGETS };

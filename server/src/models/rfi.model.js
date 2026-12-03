@@ -85,7 +85,8 @@ const rfiSchema = new mongoose.Schema(
       ],
     },
     description: { type: String, default: '', trim: true, maxlength: 2000 },
-    remarks: { type: String, default: '', trim: true, maxlength: 2000 },
+    inspectionRemarks: { type: String, default: '', trim: true, maxlength: 2000 },
+    decisionRemarks: { type: String, default: '', trim: true, maxlength: 2000 },
     status: { type: String, enum: RFI_STATUS_VALUES, default: 'Draft' },
     version: { type: Number, default: 0, min: 0, validate: integerValidation },
     approvedRanges: {
@@ -121,5 +122,6 @@ const rfiSchema = new mongoose.Schema(
 rfiSchema.index({ rootRfiId: 1, revisionNumber: 1 }, { unique: true });
 rfiSchema.index({ packageId: 1, layerId: 1, status: 1, fromM: 1, toM: 1 });
 rfiSchema.index({ packageId: 1, layerId: 1, status: 1, decisionAt: 1 });
+rfiSchema.index({ packageId: 1, status: 1, submittedAt: 1 });
 
 module.exports = mongoose.model('RFI', rfiSchema);
