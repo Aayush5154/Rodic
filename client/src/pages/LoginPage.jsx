@@ -1,8 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import {
+  ArrowRight,
   Briefcase,
+  CheckCircle2,
   ClipboardCheck,
+  Eye,
+  EyeOff,
   HardHat,
   Layers,
   ShieldCheck,
@@ -29,6 +33,32 @@ const PAVEMENT_LAYERS = [
   { name: 'Embankment', from: '#4d7c0f', to: '#3f6212', width: 284 },
 ];
 
+const HIGHLIGHTS = [
+  'Only engineer-approved chainage counts as progress',
+  'Layer order and curing rules enforced on the server',
+  'Every inspection decision written to an audit trail',
+];
+
+const HERO_STATS = [
+  { icon: Layers, value: '6', label: 'road layers' },
+  { icon: TrendingUp, value: '20 km', label: 'per package' },
+  { icon: ShieldCheck, value: '48 h', label: 'inspection wait' },
+];
+
+function Brand() {
+  return (
+    <div className="flex items-center gap-3">
+      <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-ink text-lg font-semibold text-white shadow-sm">
+        R
+      </div>
+      <div>
+        <p className="font-semibold tracking-tight text-ink">Rodic Infrastructure</p>
+        <p className="text-xs text-slate-500">RFI workflow &amp; progress monitoring</p>
+      </div>
+    </div>
+  );
+}
+
 function PavementStack() {
   return (
     <div className="relative mx-auto mt-10 w-full max-w-md select-none">
@@ -54,7 +84,7 @@ function PavementStack() {
                 boxShadow: `0 ${8 + index * 2}px ${16 + index * 2}px rgba(15, 23, 42, 0.16)`,
               }}
             >
-              <span className="absolute right-2 top-1 text-[9px] font-medium uppercase tracking-[0.12em] text-white/75">
+              <span className="absolute right-2 top-1 text-[9px] font-medium uppercase tracking-[0.12em] text-white/80">
                 {layer.name}
               </span>
             </div>
@@ -74,8 +104,10 @@ export default function LoginPage() {
   const location = useLocation();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState(null);
   const [submitting, setSubmitting] = useState(false);
+  const [activeDemo, setActiveDemo] = useState('');
 
   useEffect(() => {
     if (!loading && user) {
@@ -87,8 +119,9 @@ export default function LoginPage() {
     return <Navigate to={location.state?.from || '/'} replace />;
   }
 
-  async function signIn(nextEmail = email, nextPassword = password) {
+  async function signIn(nextEmail = email, nextPassword = password, demoEmail = '') {
     setSubmitting(true);
+    setActiveDemo(demoEmail);
     setError(null);
     try {
       await login(nextEmail, nextPassword);
@@ -97,6 +130,7 @@ export default function LoginPage() {
       setError(requestError);
     } finally {
       setSubmitting(false);
+      setActiveDemo('');
     }
   }
 
@@ -106,40 +140,51 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="grid min-h-screen bg-[#f5f7fa] lg:grid-cols-[1.05fr_0.95fr]">
-      <div className="relative hidden border-r border-slate-200 bg-slate-50 px-12 py-12 lg:flex lg:flex-col lg:justify-between">
-        <div className="pointer-events-none absolute inset-0 bg-grid-fade opacity-60" />
-        <div className="relative">
-          <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-ink text-lg font-semibold text-white">
-              R
-            </div>
-            <div>
-              <p className="font-semibold text-ink">Rodic Infrastructure</p>
-              <p className="text-xs text-slate-500">RFI workflow & progress monitoring</p>
-            </div>
-          </div>
+    <div className="min-h-screen bg-[#f5f7fa] lg:grid lg:grid-cols-[1.08fr_0.92fr]">
+      <aside className="relative hidden overflow-hidden border-r border-slate-200 bg-gradient-to-br from-white via-slate-50 to-amber-50/70 px-10 py-10 lg:flex lg:flex-col lg:justify-between xl:px-14">
+        <div className="pointer-events-none absolute inset-0 bg-grid-fade opacity-50" />
+        <div className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-amber-200/30 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-32 -left-24 h-80 w-80 rounded-full bg-emerald-100/60 blur-3xl" />
 
-          <h1 className="mt-12 max-w-lg text-balance text-3xl font-semibold leading-tight tracking-tight text-ink">
+        <div className="relative">
+          <Brand />
+
+          <p className="mt-12 inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white/70 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500 shadow-sm backdrop-blur">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+            Approved progress only
+          </p>
+
+          <h1 className="mt-4 max-w-lg text-balance text-4xl font-semibold leading-[1.1] tracking-tight text-ink">
             Pavement RFI workflow with approved progress
           </h1>
-          <p className="mt-3 max-w-lg text-sm leading-6 text-slate-600">
+          <p className="mt-4 max-w-md text-sm leading-6 text-slate-600">
             Enforce layer order along chainage, record inspection decisions, and report
             progress only from engineer-approved work.
           </p>
 
+          <ul className="mt-8 space-y-3">
+            {HIGHLIGHTS.map((item) => (
+              <li key={item} className="flex items-start gap-2.5 text-sm text-slate-600">
+                <CheckCircle2
+                  className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600"
+                  strokeWidth={2}
+                />
+                {item}
+              </li>
+            ))}
+          </ul>
+
           <PavementStack />
         </div>
 
-        <div className="relative mt-8 grid max-w-lg grid-cols-3 gap-3">
-          {[
-            { icon: Layers, value: '6', label: 'road layers' },
-            { icon: TrendingUp, value: '20 km', label: 'per package' },
-            { icon: ShieldCheck, value: '48 h', label: 'inspection wait' },
-          ].map(({ icon: Icon, value, label }) => (
-            <div key={label} className="rounded-lg border border-slate-200 bg-white p-3">
-              <Icon className="h-4 w-4 text-slate-500" />
-              <p className="mt-2 text-lg font-semibold text-ink">{value}</p>
+        <div className="relative mt-10 grid max-w-lg grid-cols-3 gap-3">
+          {HERO_STATS.map(({ icon: Icon, value, label }) => (
+            <div
+              key={label}
+              className="rounded-xl border border-slate-200/80 bg-white/80 p-3 shadow-soft backdrop-blur"
+            >
+              <Icon className="h-4 w-4 text-slate-500" strokeWidth={2} />
+              <p className="mt-2 text-lg font-semibold tracking-tight text-ink">{value}</p>
               <p className="mt-0.5 text-[11px] text-slate-500">{label}</p>
             </div>
           ))}
@@ -148,24 +193,30 @@ export default function LoginPage() {
         <p className="relative mt-6 text-[11px] text-slate-500">
           Demo environment · Variant A per-stretch curing time enabled
         </p>
-      </div>
+      </aside>
 
-      <div className="flex items-center justify-center px-5 py-10 sm:px-10">
+      <main className="flex min-h-screen items-center justify-center px-5 py-10 sm:px-8">
         <div className="w-full max-w-md">
           <div className="mb-8 flex items-center gap-3 lg:hidden">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-ink text-lg font-semibold text-white">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-ink text-lg font-semibold text-white">
               R
             </div>
             <div>
-              <p className="font-semibold text-ink">Rodic Infrastructure</p>
-              <p className="text-xs text-slate-500">RFI workflow & progress</p>
+              <p className="font-semibold tracking-tight text-ink">Rodic Infrastructure</p>
+              <p className="text-xs text-slate-500">RFI workflow &amp; progress</p>
             </div>
           </div>
 
-          <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-soft sm:p-8">
-            <h2 className="text-2xl font-semibold tracking-tight text-ink">Sign in</h2>
+          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-lift sm:p-8">
+            <p className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400">
+              <ShieldCheck className="h-3.5 w-3.5" />
+              Secure workspace access
+            </p>
+            <h2 className="mt-2 text-2xl font-semibold tracking-tight text-ink sm:text-[28px]">
+              Welcome back
+            </h2>
             <p className="mt-1 text-sm text-slate-500">
-              Use a demo account or your assigned credentials.
+              Sign in to raise RFIs, record inspections, and follow approved progress.
             </p>
 
             <form className="mt-6 space-y-4" onSubmit={handleSubmit}>
@@ -177,65 +228,106 @@ export default function LoginPage() {
                   className={inputClass}
                   value={email}
                   onChange={(event) => setEmail(event.target.value)}
-                  placeholder="contractor@rodic.demo"
+                  placeholder="you@rodic.demo"
                   required
                 />
               </Field>
-              <Field label="Password" htmlFor="password">
-                <input
-                  id="password"
-                  type="password"
-                  autoComplete="current-password"
-                  className={inputClass}
-                  value={password}
-                  onChange={(event) => setPassword(event.target.value)}
-                  placeholder="Enter your password"
-                  required
-                />
-              </Field>
+
+              <div>
+                <label
+                  htmlFor="password"
+                  className="mb-1 block text-xs font-semibold text-slate-600"
+                >
+                  Password
+                </label>
+                <div className="relative">
+                  <input
+                    id="password"
+                    type={showPassword ? 'text' : 'password'}
+                    autoComplete="current-password"
+                    className={`${inputClass} pr-11`}
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                    placeholder="Enter your password"
+                    required
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((visible) => !visible)}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    aria-pressed={showPassword}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-400"
+                  >
+                    {showPassword ? (
+                      <EyeOff className="h-4 w-4" />
+                    ) : (
+                      <Eye className="h-4 w-4" />
+                    )}
+                  </button>
+                </div>
+              </div>
 
               <ErrorAlert error={error} title="Sign in failed" />
 
               <Button type="submit" className="w-full" disabled={submitting}>
-                {submitting ? 'Signing in…' : 'Sign in'}
+                {submitting && !activeDemo ? 'Signing in…' : 'Sign in'}
+                {!submitting && <ArrowRight className="h-4 w-4" />}
               </Button>
             </form>
-          </div>
 
-          <div className="mt-5 rounded-xl border border-slate-200 bg-white p-4">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500">
-              Demo accounts
+            <div className="mt-7 flex items-center gap-3">
+              <span className="h-px flex-1 bg-slate-200" />
+              <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400">
+                Demo roles
+              </span>
+              <span className="h-px flex-1 bg-slate-200" />
+            </div>
+            <p className="mt-3 text-center text-[11px] text-slate-400">
+              One click signs in with the seeded demo data.
             </p>
-            <div className="mt-3 divide-y divide-slate-100">
+
+            <div className="mt-4 space-y-1.5">
               {DEMO_ACCOUNTS.map((account) => {
                 const Icon = account.icon;
+                const isActive = activeDemo === account.email;
+
                 return (
                   <button
                     key={account.email}
                     type="button"
                     disabled={submitting}
-                    onClick={() => {
-                      setEmail(account.email);
-                      setPassword(DEMO_PASSWORD);
-                      signIn(account.email, DEMO_PASSWORD);
-                    }}
-                    className="flex w-full items-center gap-3 py-2 text-left text-sm transition hover:text-ink disabled:opacity-50"
+                    onClick={() => signIn(account.email, DEMO_PASSWORD, account.email)}
+                    className="group flex w-full items-center gap-2.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-left transition hover:border-slate-300 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-400 disabled:opacity-50"
                   >
-                    <Icon className="h-4 w-4 text-slate-400" />
-                    <span className="shrink-0 font-medium text-slate-700">{account.role}</span>
-                    <span className="ml-auto min-w-0 truncate text-[11px] text-slate-500 sm:text-xs">
-                      {account.email}
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-500 transition group-hover:bg-ink group-hover:text-white">
+                      <Icon className="h-4 w-4" strokeWidth={2} />
                     </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-xs font-semibold text-ink">
+                        {account.role}
+                      </span>
+                      <span className="block truncate text-[11px] text-slate-500">
+                        {isActive ? 'Signing in…' : account.email}
+                      </span>
+                    </span>
+                    <ArrowRight className="h-3.5 w-3.5 shrink-0 text-slate-300 transition group-hover:text-slate-500" />
                   </button>
                 );
               })}
             </div>
-            <p className="mt-3 border-t border-slate-100 pt-3 text-xs text-slate-500">
-              All demo accounts use <span className="font-mono">{DEMO_PASSWORD}</span>.
+
+            <p className="mt-5 flex items-center justify-center gap-1.5 rounded-lg bg-slate-50 px-3 py-2 text-[11px] text-slate-500">
+              <ShieldCheck className="h-3.5 w-3.5 text-slate-400" />
+              Demo password
+              <span className="font-mono text-slate-700">{DEMO_PASSWORD}</span>
             </p>
           </div>
+
+          <p className="mt-6 text-center text-[11px] text-slate-400">
+            Rodic Infrastructure · RFI workflow &amp; progress monitoring
+          </p>
         </div>
-      </div>
+      </main>
     </div>
   );
 }

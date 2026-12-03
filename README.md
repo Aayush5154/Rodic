@@ -295,6 +295,25 @@ Deployment checklist:
 
 `docker compose up --build` still works locally and builds the same images from source.
 
+### Deploy on Render (free plan)
+
+`render.yaml` plus the root `Dockerfile` deploy the whole app as **one free Render web service**: the container builds the React app and Express serves both the API and the SPA from the same origin, so there is no CORS or second service to configure.
+
+1. Create a free **MongoDB Atlas M0** cluster (Render does not host MongoDB). Add a database user, allow network access from anywhere (`0.0.0.0/0`, required because Render IPs are dynamic), and copy the connection string. Use a database name such as `rodic`:
+   `mongodb+srv://<user>:<password>@<cluster>.mongodb.net/rodic?retryWrites=true&w=majority`
+2. In Render choose **New → Blueprint**, connect this repository, and apply `render.yaml`.
+3. Set `MONGO_URI` when Render prompts for it (or later under **Environment**). `JWT_SECRET` is generated automatically.
+4. Deploy. The health check is `/api/health`; the first boot seeds the demo dataset while `SEED_DEMO_DATA=true`.
+5. Open the service URL and sign in with a demo account (`RodicDemo@123`).
+
+Free-plan behaviour to expect:
+
+- The instance sleeps after about 15 minutes of inactivity, so the first request after a pause takes roughly 30–60 seconds.
+- 512 MB RAM and no persistent disk: all data lives in Atlas, and the container filesystem is disposable.
+- One free service is enough because Express serves the built SPA itself. `CLIENT_DIST` can override the asset directory; it defaults to `server/../public`.
+
+Keep `SEED_DEMO_DATA=true` for a public demo. Setting it to `false` on a fresh database leaves no account able to sign in, because user creation itself requires an Admin token — seed or create the first Admin before disabling it.
+
 ## Security and production checklist
 
 Implemented:

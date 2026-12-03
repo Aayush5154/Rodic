@@ -1,0 +1,30 @@
+services:
+  - type: web
+    name: rodic-rfi
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_EXPIRES_IN
+        value: 12h
+      - key: LOGIN_RATE_LIMIT_MAX
+        value: "10"
+      # Demo data is seeded on the first boot so the demo accounts can sign in.
+      # Set to "false" only if you seed users yourself: there is no bootstrap admin otherwise.
+      - key: SEED_DEMO_DATA
+        value: "true"
+      - key: SEED_DEMO_PASSWORD
+        value: RodicDemo@123
+      - key: ALLOW_DB_RESET
+        value: "false"
+      # Set in the Render dashboard: an Atlas MongoDB connection string.
+      # Render does not host MongoDB itself.
+      - key: MONGO_URI
+        sync: false
