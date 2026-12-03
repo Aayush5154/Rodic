@@ -1,19 +1,21 @@
+import { lazy } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import Layout from './components/Layout';
 import { ProtectedRoute, RequireRole } from './components/ProtectedRoute';
 import { EmptyState } from './components/ui';
 import { WorkspaceProvider } from './context/WorkspaceContext';
-import AdminAuditPage from './pages/AuditPage';
-import AdminPackagesPage from './pages/AdminPackagesPage';
-import AdminUsersPage from './pages/AdminUsersPage';
-import DashboardPage from './pages/DashboardPage';
 import LoginPage from './pages/LoginPage';
-import NewRfiPage from './pages/NewRfiPage';
-import PlansPage from './pages/PlansPage';
-import RfiDetailPage from './pages/RfiDetailPage';
-import RfiListPage from './pages/RfiListPage';
-import StripPage from './pages/StripPage';
-import StuckPage from './pages/StuckPage';
+
+const AdminAuditPage = lazy(() => import('./pages/AuditPage'));
+const AdminPackagesPage = lazy(() => import('./pages/AdminPackagesPage'));
+const AdminUsersPage = lazy(() => import('./pages/AdminUsersPage'));
+const DashboardPage = lazy(() => import('./pages/DashboardPage'));
+const NewRfiPage = lazy(() => import('./pages/NewRfiPage'));
+const PlansPage = lazy(() => import('./pages/PlansPage'));
+const RfiDetailPage = lazy(() => import('./pages/RfiDetailPage'));
+const RfiListPage = lazy(() => import('./pages/RfiListPage'));
+const StripPage = lazy(() => import('./pages/StripPage'));
+const StuckPage = lazy(() => import('./pages/StuckPage'));
 
 function NotFoundPage() {
   return (

@@ -14,7 +14,7 @@ The original assignment PDF is the primary source of truth. The attached impleme
 | 8 | Implemented and tested: `expectedVersion` conflicts, serialized submissions, append-only audit |
 | 9 | Implemented and tested: Variant A curing configuration and per-stretch eligibility |
 | 10 | Implemented and tested: approved-only progress, monthly plan APIs, strip, stuck work |
-| 11 | Implemented: React auth, role-aware layout, RFI register/detail/new, workflow actions |
+| 11 | Implemented: React auth, role-aware layout, RFI register/detail/new, workflow actions, and a light formal UI with an exploded 3D layer model |
 | 12 | Implemented: Recharts planned-versus-actual dashboard, days behind, strip, stuck views, plan editor |
 | 13 | Documentation and verification complete: README, traceability, Docker test profile, browser smoke tests, and 12-slide presentation deck. Demo recording remains a submission task |
 

@@ -6,7 +6,7 @@ A full-stack MERN application for road-construction Request for Inspection (RFI)
 
 | Area | Detail |
 |---|---|
-| Frontend | React 19, Vite, React Router, Tailwind CSS, Recharts |
+| Frontend | React 19, Vite, React Router, Tailwind CSS, Recharts, Three.js |
 | Backend | Node.js 22, Express 5, Zod, JWT, bcrypt |
 | Database | MongoDB 9 single-node replica set with transactions |
 | Runtime | Docker Compose: Nginx + Express + MongoDB |
@@ -18,6 +18,7 @@ A full-stack MERN application for road-construction Request for Inspection (RFI)
 - Server-side RFI state machine: Draft -> Submitted -> Scheduled -> Inspected -> decision.
 - Role-based access for Admin, Contractor, Engineer, and Project Manager.
 - Package-scoped access checks on every protected read and write.
+- Exploded 3D pavement layer model with per-chainage approval colours, hover detail, and layer selection.
 - Lower-layer approval validation over complete chainage ranges.
 - Variant A curing time: configurable hours on each layer, checked per approved stretch.
 - Full approval, full rejection, and partial approval with automatic Draft revisions.
@@ -113,6 +114,8 @@ If the approval exists but is still curing, the API returns `LAYER_CURING_IN_PRO
 - **MERN** keeps one language across the API and UI and matches the case-study brief.
 - **MongoDB transactions** need a replica set; Compose starts one and waits for a writable primary.
 - **React Router and Recharts** cover role-aware pages and cumulative progress charts without extra services.
+- **React Three Fiber and Three.js** render the exploded pavement model; the 3D chunk is lazy-loaded so it does not delay the login screen.
+- **Framer Motion, Lucide, and Inter** provide restrained transitions, consistent icons, and typography.
 - **Jest and Supertest** test the rules at the API boundary, where they are enforced.
 - **Docker Compose** provides a repeatable one-command demo with a seeded database.
 
@@ -283,7 +286,7 @@ Before a real deployment:
 - Add centralized logging and alerting for readiness failures.
 - Consider httpOnly cookies instead of `localStorage` for token storage.
 - Add a browser E2E suite for the four roles.
-- Code-split the SPA to reduce the initial bundle.
+- Keep the lazy-loaded 3D vendor chunk on long-lived cache headers; it is not part of the initial login load.
 
 ## Project structure
 
