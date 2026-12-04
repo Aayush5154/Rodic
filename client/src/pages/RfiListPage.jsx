@@ -185,7 +185,7 @@ export default function RfiListPage() {
             />
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="hidden overflow-x-auto sm:block">
             <table className="min-w-full divide-y divide-slate-100 text-sm">
               <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
                 <tr>
@@ -242,6 +242,35 @@ export default function RfiListPage() {
               </tbody>
             </table>
           </div>
+        )}
+
+        {result.items.length > 0 && (
+          <ul className="divide-y divide-slate-100 sm:hidden">
+            {result.items.map((rfi) => (
+              <li key={`m-${rfi._id}`}>
+                <Link
+                  to={`/rfis/${rfi._id}`}
+                  className="flex items-start justify-between gap-3 px-4 py-3 transition hover:bg-slate-50/70"
+                >
+                  <div className="min-w-0">
+                    <p className="font-mono text-xs font-semibold text-ink">{rfi.number}</p>
+                    <p className="mt-0.5 text-xs text-slate-500">
+                      {rfi.layerId?.name || '—'}
+                    </p>
+                    <p className="mt-1 font-mono text-xs text-slate-600">{formatRange(rfi)}</p>
+                    {rfi.description && (
+                      <p className="mt-1 line-clamp-2 text-xs text-slate-500">
+                        {rfi.description}
+                      </p>
+                    )}
+                  </div>
+                  <Badge status={rfi.status} className="shrink-0">
+                    {rfi.status}
+                  </Badge>
+                </Link>
+              </li>
+            ))}
+          </ul>
         )}
 
         {pages > 1 && (

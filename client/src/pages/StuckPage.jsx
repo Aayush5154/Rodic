@@ -78,7 +78,8 @@ export default function StuckPage() {
                 description="Every lower-layer approval older than 30 days has next-layer work."
               />
             ) : (
-              <div className="overflow-x-auto">
+              <>
+              <div className="hidden overflow-x-auto sm:block">
                 <table className="min-w-full divide-y divide-slate-100 text-sm">
                   <thead className="text-left text-xs uppercase tracking-wide text-slate-500">
                     <tr>
@@ -116,6 +117,30 @@ export default function StuckPage() {
                   </tbody>
                 </table>
               </div>
+              <ul className="divide-y divide-slate-100 sm:hidden">
+                {stuck.stuckStretches.map((stretch) => (
+                  <li
+                    key={`m-${stretch.layerId}-${stretch.fromM}-${stretch.toM}`}
+                    className="flex items-start justify-between gap-3 py-3"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-ink">
+                        {stretch.layerName} → {stretch.nextLayerName}
+                      </p>
+                      <p className="mt-0.5 font-mono text-xs text-slate-600">
+                        {formatRange(stretch)}
+                      </p>
+                      <p className="mt-0.5 text-xs text-slate-500">
+                        {formatKm(stretch.lengthM)} · approved {formatDate(stretch.approvedAt)}
+                      </p>
+                    </div>
+                    <Badge tone="amber" className="shrink-0">
+                      {stretch.daysSinceApproval} days
+                    </Badge>
+                  </li>
+                ))}
+              </ul>
+              </>
             )}
           </Card>
 
@@ -131,7 +156,8 @@ export default function StuckPage() {
                 description="Every submitted RFI is inside the 48-hour inspection window."
               />
             ) : (
-              <div className="overflow-x-auto">
+              <>
+              <div className="hidden overflow-x-auto sm:block">
                 <table className="min-w-full divide-y divide-slate-100 text-sm">
                   <thead className="text-left text-xs uppercase tracking-wide text-slate-500">
                     <tr>
@@ -179,6 +205,40 @@ export default function StuckPage() {
                   </tbody>
                 </table>
               </div>
+              <ul className="divide-y divide-slate-100 sm:hidden">
+                {stuck.delayedInspections.map((inspection) => (
+                  <li
+                    key={`m-${inspection.rfiId}`}
+                    className="flex items-start justify-between gap-3 py-3"
+                  >
+                    <div className="min-w-0">
+                      <Link
+                        to={`/rfis/${inspection.rfiId}`}
+                        className="font-mono text-xs font-semibold text-ink hover:text-accent"
+                      >
+                        {inspection.number}
+                      </Link>
+                      <p className="mt-0.5 text-xs text-slate-500">{inspection.layerName}</p>
+                      <p className="mt-0.5 font-mono text-xs text-slate-600">
+                        {formatRange(inspection)}
+                      </p>
+                      <p className="mt-0.5 text-xs text-slate-500">
+                        Submitted {formatDate(inspection.submittedAt, { time: true })}
+                      </p>
+                    </div>
+                    <div className="shrink-0 text-right">
+                      <Badge tone="red">{inspection.hoursWaiting} h</Badge>
+                      <Link
+                        to={`/rfis/${inspection.rfiId}`}
+                        className="mt-2 block text-xs font-semibold text-accent hover:underline"
+                      >
+                        Inspect
+                      </Link>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              </>
             )}
           </Card>
         </div>

@@ -146,7 +146,7 @@ export default function AdminUsersPage() {
           {loading && users.length === 0 ? (
             <Spinner label="Loading users…" />
           ) : (
-            <div className="overflow-x-auto">
+            <div className="hidden overflow-x-auto sm:block">
               <table className="min-w-full divide-y divide-slate-100 text-sm">
                 <thead className="text-left text-xs uppercase tracking-wide text-slate-500">
                   <tr>
@@ -216,6 +216,63 @@ export default function AdminUsersPage() {
                 </tbody>
               </table>
             </div>
+          )}
+
+          {!loading && filteredUsers.length > 0 && (
+            <ul className="divide-y divide-slate-100 sm:hidden">
+              {filteredUsers.map((item) => (
+                <li key={`m-${item.id}`} className="space-y-3 py-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="font-medium text-ink">{item.name}</p>
+                      <p className="truncate text-xs text-slate-500">{item.email}</p>
+                      <p className="mt-0.5 text-[11px] text-slate-400">
+                        Created {formatDate(item.createdAt)}
+                      </p>
+                    </div>
+                    <Badge tone={item.isActive ? 'green' : 'slate'} className="shrink-0">
+                      {item.isActive ? 'Active' : 'Inactive'}
+                    </Badge>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-1">
+                    {(item.assignedPackages || []).length === 0 ? (
+                      <span className="text-xs text-slate-400">No packages</span>
+                    ) : (
+                      item.assignedPackages.map((packageId) => (
+                        <Badge key={packageId} tone="blue">
+                          {packageById.get(packageId)?.code || '—'}
+                        </Badge>
+                      ))
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <select
+                      className="rounded-lg border border-slate-300 px-2 py-1.5 text-xs"
+                      value={item.role}
+                      disabled={busy || item.id === user.id}
+                      onChange={(event) => updateUser(item.id, { role: event.target.value })}
+                      aria-label={`Role for ${item.name}`}
+                    >
+                      {ROLES.map((role) => (
+                        <option key={role} value={role}>
+                          {role}
+                        </option>
+                      ))}
+                    </select>
+                    <Button
+                      size="sm"
+                      variant={item.isActive ? 'ghost' : 'secondary'}
+                      disabled={busy || item.id === user.id}
+                      onClick={() => updateUser(item.id, { isActive: !item.isActive })}
+                    >
+                      {item.isActive ? 'Deactivate' : 'Activate'}
+                    </Button>
+                  </div>
+                </li>
+              ))}
+            </ul>
           )}
         </Card>
 
