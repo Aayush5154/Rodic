@@ -9,7 +9,7 @@ A full-stack MERN application for road-construction Request for Inspection (RFI)
 | Frontend | React 19, Vite, React Router, Tailwind CSS, Recharts, Three.js |
 | Backend | Node.js 22, Express 5, Zod, JWT, bcrypt |
 | Database | MongoDB 9 single-node replica set with transactions |
-| Runtime | Docker Compose: Nginx + Express + MongoDB |
+| Runtime | Docker Compose locally; Render (API) + Vercel (SPA) when deployed |
 | Testing | Jest + Supertest: 112 unit tests and 60 integration tests |
 | Demo | `docker compose up --build` then open `http://localhost:5173` |
 
@@ -39,7 +39,7 @@ A full-stack MERN application for road-construction Request for Inspection (RFI)
 Browser -> Nginx/React SPA -> Express API -> MongoDB replica set
 ```
 
-Nginx serves the production React build and proxies `/api` to the backend, so the browser uses one origin and no CORS configuration is needed. The backend waits for MongoDB and for the replica set to have a writable primary before starting. MongoDB data is stored in the `mongo_data` volume and survives container restarts.
+Locally, Docker Compose runs Nginx serving the production React build and proxying `/api` to the backend on one origin. When deployed, Vercel hosts the SPA and calls the Express API on Render cross-origin, so the backend allows the origins listed in `CORS_ORIGINS`. The backend waits for MongoDB and for the replica set to have a writable primary before starting. MongoDB data is stored in the `mongo_data` volume and survives container restarts.
 
 The backend is split into routes, controllers, services, validators, and models:
 
@@ -245,7 +245,7 @@ Current suite:
 - **9 integration suites**
 - **0 failures**
 
-GitHub Actions runs the Compose validation, backend test suite, and production image builds on pushes to `main` and on pull requests. See `.github/workflows/ci.yml`. Images are published to GHCR by `.github/workflows/publish-images.yml`; see [Deployment](#deployment).
+GitHub Actions runs the Compose validation, backend test suite, and production image builds on pushes to `main` and on pull requests. See `.github/workflows/ci.yml`.
 
 Run locally with Node.js 22 or later:
 
@@ -264,55 +264,73 @@ Local integration tests need a running MongoDB replica set and default to `rodic
 
 ## Deployment
 
-Two GitHub Actions workflows run on this repository:
+The app runs as two services connected to this repository:
 
-| Workflow | Trigger | Purpose |
+| Part | Host | Root directory | Build | Start |
+|---|---|---|---|---|
+| API | Render free web service (`render.yaml`) | `server` | `npm ci` | `npm start` |
+| SPA | Vercel static build (`vercel.json`) | repository root | `npm --prefix client ci && npm --prefix client run build` | served by Vercel |
+
+The browser calls the API cross-origin with a Bearer token. `CORS_ORIGINS` on Render lists the frontend origins allowed to call it.
+
+### 1. MongoDB Atlas
+
+Render does not host MongoDB and the app needs a replica set for transactions.
+
+1. Create a free **M0** cluster at MongoDB Atlas.
+2. Add a database user and allow access from `0.0.0.0/0` (Render IPs are dynamic).
+3. Copy the connection string, keeping a database name, for example
+   `mongodb+srv://<user>:<password>@<cluster>.mongodb.net/rodic?retryWrites=true&w=majority`.
+
+### 2. Backend on Render
+
+1. In Render choose **New → Blueprint**, connect this repository and apply `render.yaml`.
+   The blueprint creates one free Node web service rooted at `server/`.
+2. Set `MONGO_URI` to the Atlas connection string when prompted (or later under **Environment**).
+3. Set `CORS_ORIGINS` to the Vercel URL(s) once the frontend is deployed, for example
+   `https://rodic.vercel.app,https://*.vercel.app`.
+   Leaving it unset allows any origin, which is acceptable for a Bearer-token demo but is open to any site.
+4. Deploy. The health check is `/api/health/ready`; the first boot seeds the demo dataset while `SEED_DEMO_DATA=true`.
+5. Note the service URL (`https://<service>.onrender.com`) for the frontend.
+
+Render environment variables used by the backend:
+
+| Variable | Set by | Purpose |
 |---|---|---|
-| `ci.yml` | Push to `main`, pull request | Compose validation, backend unit + integration tests, production image builds |
-| `publish-images.yml` | Push to `main`, `v*` tag, manual | Builds and pushes the backend and frontend images to GitHub Container Registry |
-
-Published images:
-
-```text
-ghcr.io/<owner>/<repo>-backend:latest   # and :sha-<commit>, :<tag>
-ghcr.io/<owner>/<repo>-frontend:latest
-```
-
-`docker-compose.yml` already points at those image names, so a server can deploy without building:
-
-```bash
-docker compose pull
-docker compose up -d
-```
-
-Deployment checklist:
-
-1. Push to `main` and wait for both workflows to pass. If the repository (or GHCR package) is private, log the host in first with a read-only token: `docker login ghcr.io -u <username> --password-stdin`.
-2. Create a `.env` next to `docker-compose.yml` with the production values from `.env.example`. At minimum set a long random `JWT_SECRET` and `SEED_DEMO_DATA=false`.
-3. Keep the Compose ports bound to `127.0.0.1` and place the frontend behind a TLS-terminating reverse proxy, or change the bindings deliberately for your host.
-4. Health checks: `curl http://localhost:5173/health` (Nginx), `curl http://localhost:5000/api/health/ready` (API + database).
-5. Override the image names with `RODIC_BACKEND_IMAGE` and `RODIC_FRONTEND_IMAGE` when deploying a fork.
-
-`docker compose up --build` still works locally and builds the same images from source.
-
-### Deploy on Render (free plan)
-
-`render.yaml` plus the root `Dockerfile` deploy the whole app as **one free Render web service**: the container builds the React app and Express serves both the API and the SPA from the same origin, so there is no CORS or second service to configure.
-
-1. Create a free **MongoDB Atlas M0** cluster (Render does not host MongoDB). Add a database user, allow network access from anywhere (`0.0.0.0/0`, required because Render IPs are dynamic), and copy the connection string. Use a database name such as `rodic`:
-   `mongodb+srv://<user>:<password>@<cluster>.mongodb.net/rodic?retryWrites=true&w=majority`
-2. In Render choose **New → Blueprint**, connect this repository, and apply `render.yaml`.
-3. Set `MONGO_URI` when Render prompts for it (or later under **Environment**). `JWT_SECRET` is generated automatically.
-4. Deploy. The health check is `/api/health`; the first boot seeds the demo dataset while `SEED_DEMO_DATA=true`.
-5. Open the service URL and sign in with a demo account (`RodicDemo@123`).
+| `MONGO_URI` | you | Atlas connection string |
+| `CORS_ORIGINS` | you | Comma-separated allowed browser origins; `*.example.com` matches a host suffix |
+| `JWT_SECRET` | blueprint (`generateValue`) | Token signing key |
+| `JWT_EXPIRES_IN` | blueprint | Access-token lifetime |
+| `SEED_DEMO_DATA` / `SEED_DEMO_PASSWORD` | blueprint | Demo dataset and demo account password |
+| `LOGIN_RATE_LIMIT_MAX` | blueprint | Login attempts per 15-minute window |
+| `ALLOW_DB_RESET` | blueprint | Keep `false` in production |
+| `STUCK_LOWER_LAYER_DAYS`, `INSPECTION_WAIT_HOURS` | optional | Stuck-work thresholds |
 
 Free-plan behaviour to expect:
 
 - The instance sleeps after about 15 minutes of inactivity, so the first request after a pause takes roughly 30–60 seconds.
-- 512 MB RAM and no persistent disk: all data lives in Atlas, and the container filesystem is disposable.
-- One free service is enough because Express serves the built SPA itself. `CLIENT_DIST` can override the asset directory; it defaults to `server/../public`.
+- 512 MB RAM and no persistent disk: all data lives in Atlas and the container filesystem is disposable.
+
+### 3. Frontend on Vercel
+
+1. In Vercel choose **Add New → Project** and import this repository.
+   `vercel.json` supplies the build command, the `client/dist` output directory and the SPA rewrite, so all routes load `index.html`.
+2. Add the environment variable `VITE_API_BASE_URL` with the Render service URL,
+   for example `https://rodic-api.onrender.com` (no trailing slash, no `/api`). Set it for Production and Preview.
+3. Deploy, then copy the Vercel domain into `CORS_ORIGINS` on Render and let the service restart.
+4. Open the Vercel URL and sign in with a demo account (`RodicDemo@123`).
+
+`VITE_API_BASE_URL` is read at build time: change it and redeploy for it to take effect. Locally it stays unset, so Vite proxies `/api` to `http://localhost:5000`.
 
 Keep `SEED_DEMO_DATA=true` for a public demo. Setting it to `false` on a fresh database leaves no account able to sign in, because user creation itself requires an Admin token — seed or create the first Admin before disabling it.
+
+### Local production-shaped stack (optional)
+
+Docker Compose still runs the whole stack on one origin (Nginx serves the SPA and proxies `/api`), which needs no `VITE_API_BASE_URL`:
+
+```bash
+docker compose up --build
+```
 
 ## Security and production checklist
 
@@ -349,7 +367,9 @@ Before a real deployment:
 |-- mongo/                  Replica-set initialization script
 |-- docs/                   Requirements traceability and presentation
 |-- docker-compose.yml      Local/production-shaped Compose stack
-|-- .env.example            Documented environment variables
+|-- render.yaml             Render blueprint for the API service
+|-- vercel.json             Vercel build and SPA routing for the frontend
+|-- .env.example            Documented backend environment variables
 `-- README.md
 ```
 

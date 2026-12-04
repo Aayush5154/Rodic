@@ -8,6 +8,8 @@ coverage/
 .freebuff/
 .cloud-attachments/
 !.env.example
+# Public production API origin (no secrets) - baked into the Vercel build.
+!client/.env.production
 *.log
 .DS_Store
 Thumbs.db

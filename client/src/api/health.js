@@ -1,5 +1,7 @@
+import { apiUrl } from './base';
+
 export async function getReadiness() {
-  const response = await fetch('/api/health/ready', {
+  const response = await fetch(apiUrl('/health/ready'), {
     headers: { Accept: 'application/json' },
   });
   const data = await response.json();

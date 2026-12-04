@@ -1,3 +1,5 @@
+import { apiUrl } from './base';
+
 const TOKEN_KEY = 'rodic.token';
 
 export class ApiError extends Error {
@@ -31,7 +33,7 @@ async function request(path, { method = 'GET', body, signal } = {}) {
 
   let response;
   try {
-    response = await fetch(`/api${path}`, {
+    response = await fetch(apiUrl(path), {
       method,
       headers,
       body: body === undefined ? undefined : JSON.stringify(body),
@@ -54,8 +56,16 @@ async function request(path, { method = 'GET', body, signal } = {}) {
       window.dispatchEvent(new Event('rodic:auth-expired'));
     }
 
+    const message = payload?.error?.message || `Request failed with status ${response.status}.`;
+    // A 404 without our API error shape means the request never reached the
+    // backend (e.g. VITE_API_BASE_URL unset on Vercel). Point that out instead
+    // of the confusing "page could not be found".
+    const isBackendMiss = response.status === 404 && !payload?.error?.code;
+
     throw new ApiError(
-      payload?.error?.message || `Request failed with status ${response.status}.`,
+      isBackendMiss
+        ? `${message} The app called ${apiUrl(path)}. Set VITE_API_BASE_URL to the backend URL and redeploy.`
+        : message,
       {
         status: response.status,
         code: payload?.error?.code,

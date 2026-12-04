@@ -1,11 +1,12 @@
 services:
   - type: web
-    name: rodic-rfi
-    runtime: docker
+    name: rodic-api
+    runtime: node
     plan: free
-    dockerfilePath: ./Dockerfile
-    dockerContext: .
-    healthCheckPath: /api/health
+    rootDir: server
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /api/health/ready
     autoDeploy: true
     envVars:
       - key: NODE_ENV
@@ -27,4 +28,9 @@ services:
       # Set in the Render dashboard: an Atlas MongoDB connection string.
       # Render does not host MongoDB itself.
       - key: MONGO_URI
+        sync: false
+      # Set in the Render dashboard after the Vercel deploy:
+      # https://<project>.vercel.app (comma-separated; *.vercel.app allowed too).
+      # Leaving it unset allows any origin, which is fine for a Bearer-token demo.
+      - key: CORS_ORIGINS
         sync: false

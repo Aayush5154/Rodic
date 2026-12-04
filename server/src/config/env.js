@@ -22,6 +22,16 @@ if (!configuredJwtSecret && nodeEnv !== 'test') {
   );
 }
 
+// Comma-separated browser origins allowed to call the API, for example
+// "https://rodic.vercel.app,https://rodic-git-main.vercel.app".
+// Entries may start with "*." to allow a whole host suffix (Vercel previews).
+// When unset, any origin is allowed; authentication uses Bearer tokens only,
+// so this does not open a cookie-based CSRF path.
+const corsOrigins = (process.env.CORS_ORIGINS || '')
+  .split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
 module.exports = {
   nodeEnv,
   isProduction: nodeEnv === 'production',
@@ -37,4 +47,5 @@ module.exports = {
   loginRateLimitMax: Number(process.env.LOGIN_RATE_LIMIT_MAX || 10),
   stuckLowerLayerDays: Number(process.env.STUCK_LOWER_LAYER_DAYS || 30),
   inspectionWaitHours: Number(process.env.INSPECTION_WAIT_HOURS || 48),
+  corsOrigins,
 };
