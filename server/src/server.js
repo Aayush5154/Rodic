@@ -4,6 +4,8 @@ const { port, seedDemoData } = require('./config/env');
 const { connectDatabase } = require('./config/database');
 const { seedDatabase } = require('./seed/seed-database');
 
+process.env.BOOTED_AT = new Date().toISOString();
+
 async function startServer() {
   try {
     await connectDatabase();

@@ -41,10 +41,15 @@ export function AuthProvider({ children }) {
   }, []);
 
   const login = useCallback(async (email, password) => {
-    const response = await authApi.login(email, password);
-    setToken(response.data.token);
-    setUser(response.data.user);
-    return response.data.user;
+    setLoading(true);
+    try {
+      const response = await authApi.login(email, password);
+      setToken(response.data.token);
+      setUser(response.data.user);
+      return response.data.user;
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
   const logout = useCallback(async () => {

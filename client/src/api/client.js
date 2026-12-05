@@ -24,7 +24,7 @@ export function setToken(token) {
   }
 }
 
-async function request(path, { method = 'GET', body, signal } = {}) {
+async function request(path, { method = 'GET', body, signal, timeout = 0 } = {}) {
   const headers = { Accept: 'application/json' };
   const token = getToken();
 
@@ -38,6 +38,7 @@ async function request(path, { method = 'GET', body, signal } = {}) {
       headers,
       body: body === undefined ? undefined : JSON.stringify(body),
       signal,
+      signal: signal ?? AbortSignal.timeout(timeout),
     });
   } catch (error) {
     if (error.name === 'AbortError') throw error;
