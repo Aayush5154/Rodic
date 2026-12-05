@@ -28,6 +28,7 @@ export default function AdminPackagesPage() {
   const [name, setName] = useState('');
   const [isActive, setIsActive] = useState(true);
   const [curing, setCuring] = useState({});
+  const [order, setOrder] = useState({});
   const [newPackage, setNewPackage] = useState({ code: '', name: '' });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
@@ -40,6 +41,11 @@ export default function AdminPackagesPage() {
     setCuring(
       Object.fromEntries(
         (selectedPackage.layers || []).map((layer) => [layer._id, String(layer.curingHours)]),
+      ),
+    );
+    setOrder(
+      Object.fromEntries(
+        (selectedPackage.layers || []).map((layer) => [layer._id, String(layer.order)]),
       ),
     );
   }, [selectedPackage]);
@@ -64,16 +70,17 @@ export default function AdminPackagesPage() {
     }
   }
 
-  async function saveCuring(layer) {
+  async function saveLayer(layer) {
     setBusy(true);
     setError(null);
     setNotice('');
     try {
       await packageApi.updateLayer(selectedId, layer._id, {
         curingHours: Number(curing[layer._id]),
+        order: Number(order[layer._id]),
       });
       await refreshPackages();
-      setNotice(`${layer.name} curing hours saved.`);
+      setNotice(`${layer.name} configuration saved.`);
     } catch (requestError) {
       setError(requestError);
     } finally {
@@ -156,8 +163,8 @@ export default function AdminPackagesPage() {
           </Card>
 
           <Card
-            title="Layer curing configuration"
-            description="Variant A: the next layer can be requested only after this many hours from approval of the layer below."
+            title="Layer configuration"
+            description="Position sets the construction order; changing it swaps with the layer that holds that position. Variant A curing hours delay the layer above."
           >
             <div className="space-y-3">
               {layers.map((layer) => (
@@ -170,10 +177,24 @@ export default function AdminPackagesPage() {
                       {layer.order}. {layer.name}
                     </p>
                     <p className="text-xs text-slate-500">
-                      Waiting time applied when {layer.name} is the lower layer
+                      Curing applies when {layer.name} is the lower layer
                     </p>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <select
+                      className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm"
+                      value={order[layer._id] ?? String(layer.order)}
+                      onChange={(event) =>
+                        setOrder({ ...order, [layer._id]: event.target.value })
+                      }
+                      aria-label={`${layer.name} position`}
+                    >
+                      {[1, 2, 3, 4, 5, 6].map((position) => (
+                        <option key={position} value={position}>
+                          Position {position}
+                        </option>
+                      ))}
+                    </select>
                     <input
                       type="number"
                       min="0"
@@ -190,7 +211,7 @@ export default function AdminPackagesPage() {
                       size="sm"
                       variant="secondary"
                       disabled={busy}
-                      onClick={() => saveCuring(layer)}
+                      onClick={() => saveLayer(layer)}
                     >
                       Save
                     </Button>

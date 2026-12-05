@@ -36,9 +36,19 @@ const updateLayerBody = z
       .number()
       .int()
       .min(0)
-      .max(24 * 365, 'Curing hours cannot exceed one year.'),
+      .max(24 * 365, 'Curing hours cannot exceed one year.')
+      .optional(),
+    order: z.coerce
+      .number()
+      .int()
+      .min(1, 'Layer order starts at 1.')
+      .max(6, 'Only six layer positions are available.')
+      .optional(),
   })
-  .strict();
+  .strict()
+  .refine((value) => Object.keys(value).length > 0, {
+    message: 'Provide curing hours, a layer order, or both.',
+  });
 
 module.exports = {
   createPackageBody,

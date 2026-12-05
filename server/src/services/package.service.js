@@ -130,7 +130,11 @@ async function getLayerForPackage(packageId, layerId, { session = null } = {}) {
   return layer;
 }
 
-async function updateLayerCuring(actor, packageId, layerId, { curingHours }) {
+// The (packageId, order) index is unique, so a swap parks the moved layer on a
+// temporary order that no real layer uses before the two positions are set.
+const TEMPORARY_ORDER = 0;
+
+async function updateLayerConfiguration(actor, packageId, layerId, input) {
   return runInTransaction(async (session) => {
     const roadPackage = await Package.findById(packageId).session(session);
     if (!roadPackage) {
@@ -142,21 +146,79 @@ async function updateLayerCuring(actor, packageId, layerId, { curingHours }) {
       throw notFound('The requested layer was not found.', 'LAYER_NOT_FOUND');
     }
 
-    const oldValue = { curingHours: layer.curingHours };
-    layer.curingHours = curingHours;
-    await layer.save({ session });
+    const oldOrder = layer.order;
+    const oldCuringHours = layer.curingHours;
+    let displacedLayer = null;
 
-    await recordAudit(
-      {
-        actor,
-        action: AUDIT_ACTIONS.CURING_CONFIGURATION_CHANGED,
-        entityType: 'LayerConfiguration',
-        entityId: layer._id,
-        oldValue,
-        newValue: { curingHours: layer.curingHours },
-      },
-      session,
-    );
+    if (input.order !== undefined && input.order !== oldOrder) {
+      displacedLayer = await LayerConfiguration.findOne({
+        packageId,
+        order: input.order,
+      }).session(session);
+
+      if (!displacedLayer) {
+        throw unprocessable(
+          `No layer occupies position ${input.order} in this package.`,
+          'LAYER_ORDER_UNAVAILABLE',
+        );
+      }
+
+      await LayerConfiguration.updateOne(
+        { _id: layer._id },
+        { $set: { order: TEMPORARY_ORDER } },
+        { session },
+      );
+      await LayerConfiguration.updateOne(
+        { _id: displacedLayer._id },
+        { $set: { order: oldOrder } },
+        { session },
+      );
+      await LayerConfiguration.updateOne(
+        { _id: layer._id },
+        { $set: { order: input.order } },
+        { session },
+      );
+
+      layer.order = input.order;
+      displacedLayer.order = oldOrder;
+
+      await recordAudit(
+        {
+          actor,
+          action: AUDIT_ACTIONS.LAYER_ORDER_CHANGED,
+          entityType: 'LayerConfiguration',
+          entityId: layer._id,
+          oldValue: { name: layer.name, order: oldOrder },
+          newValue: {
+            name: layer.name,
+            order: layer.order,
+            swappedWith: { name: displacedLayer.name, order: displacedLayer.order },
+          },
+        },
+        session,
+      );
+    }
+
+    if (input.curingHours !== undefined && input.curingHours !== oldCuringHours) {
+      await LayerConfiguration.updateOne(
+        { _id: layer._id },
+        { $set: { curingHours: input.curingHours } },
+        { session },
+      );
+      layer.curingHours = input.curingHours;
+
+      await recordAudit(
+        {
+          actor,
+          action: AUDIT_ACTIONS.CURING_CONFIGURATION_CHANGED,
+          entityType: 'LayerConfiguration',
+          entityId: layer._id,
+          oldValue: { curingHours: oldCuringHours },
+          newValue: { curingHours: layer.curingHours },
+        },
+        session,
+      );
+    }
 
     return layer;
   });
@@ -175,7 +237,7 @@ module.exports = {
   updatePackage,
   listLayers,
   getLayerForPackage,
-  updateLayerCuring,
+  updateLayerConfiguration,
   assertPackageModificationAllowed,
   hasPackageAccess,
 };

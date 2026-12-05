@@ -214,6 +214,36 @@ describe('curing configuration API', () => {
     });
   });
 
+  test('Admin can change a layer position and the two layers swap', async () => {
+    const tokens = await loginDemoUsers();
+    const context = await getSeedContext();
+
+    const response = await request(app)
+      .patch(`/api/packages/${context.roadPackage._id}/layers/${context.layerByName.GSB._id}`)
+      .set(auth(tokens.admin))
+      .send({ order: 2 });
+
+    expect(response.status).toBe(200);
+    expect(response.body.data.order).toBe(2);
+
+    const layers = await LayerConfiguration.find({ packageId: context.roadPackage._id })
+      .sort({ order: 1 })
+      .lean();
+
+    expect(layers.map((layer) => layer.order)).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(layers[1].name).toBe('GSB');
+    expect(layers[2].name).toBe('Subgrade');
+
+    const audit = await AuditLog.findOne({
+      action: 'LAYER_ORDER_CHANGED',
+      entityId: context.layerByName.GSB._id,
+    }).lean();
+    expect(audit.newValue).toMatchObject({
+      order: 2,
+      swappedWith: { name: 'Subgrade', order: 3 },
+    });
+  });
+
   test('rejects negative curing hours and non-admin changes', async () => {
     const tokens = await loginDemoUsers();
     const context = await getSeedContext();
@@ -223,6 +253,18 @@ describe('curing configuration API', () => {
       .set(auth(tokens.admin))
       .send({ curingHours: -1 });
     expect(invalid.status).toBe(422);
+
+    const badOrder = await request(app)
+      .patch(`/api/packages/${context.roadPackage._id}/layers/${context.layerByName.GSB._id}`)
+      .set(auth(tokens.admin))
+      .send({ order: 9 });
+    expect(badOrder.status).toBe(422);
+
+    const empty = await request(app)
+      .patch(`/api/packages/${context.roadPackage._id}/layers/${context.layerByName.GSB._id}`)
+      .set(auth(tokens.admin))
+      .send({});
+    expect(empty.status).toBe(422);
 
     const forbidden = await request(app)
       .patch(`/api/packages/${context.roadPackage._id}/layers/${context.layerByName.GSB._id}`)

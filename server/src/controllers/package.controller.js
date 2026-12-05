@@ -32,7 +32,7 @@ const listLayers = asyncHandler(async (req, res) => {
 });
 
 const updateLayer = asyncHandler(async (req, res) => {
-  const layer = await packageService.updateLayerCuring(
+  const layer = await packageService.updateLayerConfiguration(
     req.user,
     req.validated.params.id,
     req.validated.params.layerId,

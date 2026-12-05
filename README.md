@@ -29,7 +29,7 @@ A full-stack MERN application for road-construction Request for Inspection (RFI)
 - Clickable chainage strip with approved, under-inspection, rejected, and not-started stretches.
 - Stuck stretches (30-day rule) and delayed inspections (48-hour rule).
 - Monthly plan editor for Project Managers and Admins.
-- Admin pages for packages, curing configuration, users, and the audit log.
+- Admin pages for packages, layer order and curing configuration, users, and the audit log.
 - Loading, empty, error, and responsive states across the UI.
 - Docker health checks, MongoDB replica-set initialization, and a seeded demo dataset.
 
@@ -98,6 +98,8 @@ approvedAt + current curingHours <= now
 
 If the approval exists but is still curing, the API returns `LAYER_CURING_IN_PROGRESS` with `lowerLayer`, `curingHours`, and `missingRanges`. A configuration change applies immediately to existing approvals. The checks run again on Draft update and submit, so a Draft cannot bypass curing.
 
+An Admin can also change a layer's position in the construction order. Positions are 1-6 and changing one to a position another layer already holds swaps the two layers, so the sequence never has gaps or duplicates. The swap is audited (`LAYER_ORDER_CHANGED`), and the lower-layer and curing rules use the new order from the next request onwards.
+
 ### Progress
 
 - Only `Approved` and `Partly Approved` RFIs contribute to actual progress.
@@ -123,7 +125,7 @@ If the approval exists but is still curing, the API returns `LAYER_CURING_IN_PRO
 
 - A package is 20 km long and has six ordered layers in the demo.
 - Chainage is stored in integer metres; requested ranges must be valid, non-empty, and inside the package.
-- One set of layer curing hours exists per package/layer and is editable by Admin.
+- Layer order and curing hours exist once per package/layer and are editable by Admin.
 - The current curing configuration applies to existing approvals; eligibility is recalculated rather than stored.
 - Progress is based on approved ranges only; there is no manual progress entry.
 - Demo seed dates are fixed to January 2026, so the dashboard intentionally shows a large days-behind value.
@@ -206,7 +208,7 @@ curl -s -X POST http://localhost:5000/api/auth/login \
 |---|---|
 | Auth | `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me` |
 | Users (Admin) | `GET/POST /api/users`, `GET/PATCH /api/users/:id`, `PUT /api/users/:id/packages` |
-| Packages/layers | `GET/POST /api/packages`, `GET/PATCH /api/packages/:id`, `GET /api/packages/:id/layers`, `PATCH /api/packages/:id/layers/:layerId` |
+| Packages/layers | `GET/POST /api/packages`, `GET/PATCH /api/packages/:id`, `GET /api/packages/:id/layers`, `PATCH /api/packages/:id/layers/:layerId` (Admin: `order`, `curingHours`) |
 | Monthly plans | `GET/PUT /api/packages/:id/plans` |
 | RFIs | `GET/POST /api/rfis`, `GET/PATCH /api/rfis/:id`, `POST /api/rfis/:id/{submit,schedule,inspect,approve,reject,partial-approve}` |
 | Revisions | `GET/POST /api/rfis/:id/revisions` |
@@ -269,9 +271,9 @@ The app runs as two services connected to this repository:
 | Part | Host | Root directory | Build | Start |
 |---|---|---|---|---|
 | API | Render free web service (`render.yaml`) | `server` | `npm ci` | `npm start` |
-| SPA | Vercel static build (`vercel.json`) | repository root | `npm --prefix client ci && npm --prefix client run build` | served by Vercel |
+| SPA | Vercel static build | `client` | Vite preset (`npm run build`) | served by Vercel |
 
-The browser calls the API cross-origin with a Bearer token. `CORS_ORIGINS` on Render lists the frontend origins allowed to call it.
+The current deployment is live at https://rodic4.vercel.app (SPA) and https://rfi-r1ks.onrender.com (API). The browser calls the API cross-origin with a Bearer token. `CORS_ORIGINS` on Render lists the frontend origins allowed to call it.
 
 ### 1. MongoDB Atlas
 
@@ -288,7 +290,7 @@ Render does not host MongoDB and the app needs a replica set for transactions.
    The blueprint creates one free Node web service rooted at `server/`.
 2. Set `MONGO_URI` to the Atlas connection string when prompted (or later under **Environment**).
 3. Set `CORS_ORIGINS` to the Vercel URL(s) once the frontend is deployed, for example
-   `https://rodic.vercel.app,https://*.vercel.app`.
+   `https://rodic4.vercel.app,https://*.vercel.app`.
    Leaving it unset allows any origin, which is acceptable for a Bearer-token demo but is open to any site.
 4. Deploy. The health check is `/api/health/ready`; the first boot seeds the demo dataset while `SEED_DEMO_DATA=true`.
 5. Note the service URL (`https://<service>.onrender.com`) for the frontend.
@@ -314,11 +316,12 @@ Free-plan behaviour to expect:
 ### 3. Frontend on Vercel
 
 1. In Vercel choose **Add New → Project** and import this repository.
-   `vercel.json` supplies the build command, the `client/dist` output directory and the SPA rewrite, so all routes load `index.html`.
-2. Add the environment variable `VITE_API_BASE_URL` with the Render service URL,
-   for example `https://rodic-api.onrender.com` (no trailing slash, no `/api`). Set it for Production and Preview.
-3. Deploy, then copy the Vercel domain into `CORS_ORIGINS` on Render and let the service restart.
-4. Open the Vercel URL and sign in with a demo account (`RodicDemo@123`).
+2. Set **Root Directory** to `client` and keep the framework preset **Vite** (install `npm install`, build `npm run build`, output `dist`). Do not add a custom build command: a root-level `npm --prefix client ci` fails once the root directory is already `client`.
+3. The API origin is committed in `client/.env.production` as
+   `VITE_API_BASE_URL=https://rfi-r1ks.onrender.com` (origin only, no `/api`, no trailing slash), so no Vercel environment variable is needed. Add one only to point the build at a different API, and set it for both Production and Preview.
+4. `client/vercel.json` (plus the root `vercel.json` fallback) supplies the SPA rewrite, so deep links such as `/login` serve `index.html` instead of a 404.
+5. Deploy, then copy the Vercel domain into `CORS_ORIGINS` on Render and let the service restart.
+6. Open the Vercel URL and sign in with a demo account (`RodicDemo@123`).
 
 `VITE_API_BASE_URL` is read at build time: change it and redeploy for it to take effect. Locally it stays unset, so Vite proxies `/api` to `http://localhost:5000`.
 
@@ -368,20 +371,25 @@ Before a real deployment:
 |-- docs/                   Requirements traceability and presentation
 |-- docker-compose.yml      Local/production-shaped Compose stack
 |-- render.yaml             Render blueprint for the API service
-|-- vercel.json             Vercel build and SPA routing for the frontend
+|-- vercel.json             Vercel SPA rewrite fallback
+|-- client/vercel.json      Vercel SPA rewrite for the client root
 |-- .env.example            Documented backend environment variables
 `-- README.md
 ```
 
-## Presentation
+## Presentation and demo
 
-The 12-slide Assignment 4 deck is at:
+The Assignment 4 deck is at:
 
 ```text
-docs/presentation/Rodic_RFI_Workflow_Assignment4.pptx
+docs/presentation/Rodic_RFI_Workflow_Assignment4_final_Aayush_Vijay.pptx
 ```
 
-It is generated by `docs/presentation/build_deck.py` and includes speaker notes. The 3-5 minute demo recording is still a separate submission task.
+`docs/presentation/Rodic_Project_Presentation.pptx` is the longer project deck, and the screenshots it uses are in `docs/presentation/screenshots/`. Both decks are generated by the scripts in that folder.
+
+The 3-5 minute demo recording is at:
+
+https://drive.google.com/drive/folders/1MgXUP2LTdpcxEOmVL1x3RWrAg24dauck?usp=sharing
 
 ## Repository
 
