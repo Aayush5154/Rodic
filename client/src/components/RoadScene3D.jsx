@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
+import { Maximize2, Minimize2 } from 'lucide-react';
 import * as THREE from 'three';
 import { cn } from './ui';
 import { formatChainage, formatKm } from '../utils/format';
@@ -164,6 +165,7 @@ export default function RoadScene3D({
   className,
 }) {
   const [hovered, setHovered] = useState(null);
+  const [expanded, setExpanded] = useState(false);
 
   const approvedM = useMemo(
     () =>
@@ -200,9 +202,30 @@ export default function RoadScene3D({
     };
   }, []);
 
+  // Full-screen presentation: lock page scroll, close on Escape, re-measure canvas.
+  useEffect(() => {
+    if (!expanded) return undefined;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') setExpanded(false);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    const timer = window.setTimeout(() => window.dispatchEvent(new Event('resize')), 80);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('keydown', handleKeyDown);
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [expanded]);
+
   return (
     <div
-      className={cn('relative h-full w-full overflow-hidden bg-slate-50', className)}
+      className={cn(
+        'overflow-hidden bg-slate-50',
+        expanded ? 'fixed inset-0 z-50 h-screen w-screen' : 'relative h-full w-full',
+        className,
+      )}
       role="img"
       aria-label="Exploded three-dimensional pavement layer model"
     >
@@ -253,8 +276,6 @@ export default function RoadScene3D({
           maxDistance={40}
           minPolarAngle={0.32}
           maxPolarAngle={1.32}
-          autoRotate
-          autoRotateSpeed={0.32}
         />
       </Canvas>
 
@@ -263,9 +284,20 @@ export default function RoadScene3D({
           <span className="h-1.5 w-1.5 rounded-full bg-slate-400" />
           3D layer model
         </span>
-        <span className="hidden rounded border border-slate-200 bg-white/95 px-2.5 py-1 text-[10px] font-medium text-slate-500 shadow-sm sm:inline-flex">
-          Drag to orbit · scroll to zoom
-        </span>
+        <div className="flex items-center gap-2">
+          <span className="hidden rounded border border-slate-200 bg-white/95 px-2.5 py-1 text-[10px] font-medium text-slate-500 shadow-sm sm:inline-flex">
+            Drag to orbit · scroll to zoom
+          </span>
+          <button
+            type="button"
+            onClick={() => setExpanded((open) => !open)}
+            aria-label={expanded ? 'Exit full screen diagram' : 'View diagram full screen'}
+            title={expanded ? 'Exit full screen' : 'Full screen'}
+            className="pointer-events-auto inline-flex h-8 w-8 items-center justify-center rounded border border-slate-200 bg-white/95 text-slate-600 shadow-sm transition hover:border-slate-300 hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-400"
+          >
+            {expanded ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
+          </button>
+        </div>
       </div>
 
       {orderedLayers.length > 0 && (
