@@ -25,6 +25,9 @@ async function authenticate(req, res, next) {
     }
 
     req.user = user;
+    //hello from saksham starting opensource
+
+    // hi its teating the applicaTION 
     next();
   } catch (error) {
     if (error instanceof AppError) return next(error);
